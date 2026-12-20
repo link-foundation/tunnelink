@@ -26,3 +26,8 @@ export const multiply = (a, b) => a * b;
  */
 export const delay = (ms) =>
   new Promise((resolve) => globalThis.setTimeout(resolve, ms));
+
+export { allowed, normalize, readConfig, serialize } from './config.js';
+export { render } from './adapters.js';
+export { Pool, serve, reverse } from './gateway.js';
+export { diagnose, runEngine, testPaths } from './system.js';

@@ -1,0 +1,382 @@
+import net from 'node:net';
+import tls from 'node:tls';
+import dgram from 'node:dgram';
+import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { allowed, endpoint, requireValue } from './config.js';
+import { credentials, dial, incoming, login, take } from './transport.js';
+
+function paths(c) {
+  return c.via.length ? c.via : [[]];
+}
+export async function probe(chain, c) {
+  const dest = endpoint(c.probe ?? c.target);
+  const stream = await dial(chain, dest, c);
+  const timer = setTimeout(() => stream.destroy(), c.timeout);
+  try {
+    if (['https', 'http'].includes(dest.type)) {
+      stream.write(
+        `HEAD / HTTP/1.1\r\nHost: ${dest.host}\r\nConnection: close\r\n\r\n`
+      );
+      requireValue(
+        /^HTTP\/1\.[01] [23]/.test((await take(stream, 12)).toString())
+      );
+    }
+  } finally {
+    clearTimeout(timer);
+    stream.destroy();
+  }
+}
+// A cold path has no priority. Promote it only on a successful probe.
+// Penalize failures across rounds to prevent a flapping path winning immediately.
+export class Pool {
+  constructor(c, check = probe) {
+    this.config = c;
+    this.check = check;
+    this.links = paths(c).map((chain, index) => ({
+      chain,
+      index,
+      failures: 0,
+      ok: false,
+      ms: 0,
+    }));
+    this.cursor = 0;
+  }
+  async sample(link) {
+    const start = Date.now();
+    try {
+      await this.check(link.chain, this.config);
+      link.ok = true;
+      link.failures = Math.max(0, link.failures - 1);
+    } catch {
+      this.fail(link);
+    }
+    link.ms = Date.now() - start;
+    return {
+      index: link.index,
+      ok: link.ok,
+      ms: link.ms,
+      failures: link.failures,
+    };
+  }
+  fail(link) {
+    link.ok = false;
+    link.failures = Math.min(8, link.failures + 2);
+  }
+  refresh() {
+    if (!this.round) {
+      this.pending = this.links.map((link) => this.sample(link));
+      this.round = Promise.all(this.pending).finally(() => {
+        this.round = null;
+      });
+    }
+    return this.round;
+  }
+  async open(to) {
+    if (!this.links.some((l) => l.ok)) {
+      this.refresh();
+      await Promise.any(
+        this.pending.map(async (p) => requireValue((await p).ok))
+      );
+    }
+    const offset = this.cursor++ % this.links.length;
+    const order = [
+      ...this.links.slice(offset),
+      ...this.links.slice(0, offset),
+    ].sort((a, b) => a.failures - b.failures);
+    for (const link of order) {
+      if (!link.ok) {
+        continue;
+      }
+      try {
+        return await dial(link.chain, to, this.config);
+      } catch {
+        this.fail(link);
+      }
+    }
+    // A concurrent cold probe may still be in progress.
+    if (this.round) {
+      await this.round;
+      if (this.links.some((l) => l.ok)) {
+        return this.open(to);
+      }
+    }
+    throw new Error('All routes failed');
+  }
+}
+function bridge(a, b) {
+  for (const [x, y] of [
+    [a, b],
+    [b, a],
+  ]) {
+    x.on('error', () => y.destroy()).on('close', () => y.destroy());
+    x.pipe(y);
+  }
+}
+function checkDestination(c, req) {
+  const targets = [...c.destinations, ...(c.target ? [c.target] : [])].map(
+    endpoint
+  );
+  const dest = targets.find((t) => t.host === req.host && t.port === req.port);
+  requireValue(dest, 'Forbidden destination');
+  return dest;
+}
+async function forward(socket, c, listener, pool) {
+  const timer = setTimeout(() => socket.destroy(), c.timeout * 2);
+  try {
+    const fixed = ['tcp', 'tls'].includes(listener.type);
+    const req = fixed ? null : await incoming(socket, listener);
+    const dest = fixed ? endpoint(c.target) : checkDestination(c, req);
+    const out = await pool.open(dest);
+    if (socket.destroyed) {
+      out.destroy();
+      return;
+    }
+    if (req) {
+      socket.write(req.reply);
+    }
+    bridge(socket, out);
+  } catch {
+    socket.destroy();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function datagram(host) {
+  return dgram.createSocket(net.isIPv6(host) ? 'udp6' : 'udp4');
+}
+async function udpGateway(c, listener) {
+  const target = endpoint(c.target);
+  requireValue(
+    target.type === 'udp' && !c.via.length,
+    'UDP requires a direct UDP target'
+  );
+  const server = datagram(listener.host);
+  const peers = new Map();
+  server.on('message', (data, peer) => {
+    if (!allowed(c, peer.address)) {
+      return;
+    }
+    const key = `${peer.address}:${peer.port}`;
+    if (!peers.has(key)) {
+      if (peers.size >= 1024) {
+        return;
+      }
+      const socket = datagram(target.host);
+      const close = () => {
+        clearTimeout(peers.get(key)?.timer);
+        peers.delete(key);
+        socket.close();
+      };
+      peers.set(key, { socket, close });
+      socket.once('error', close);
+      socket.on('message', (reply) =>
+        server.send(reply, peer.port, peer.address)
+      );
+      socket.connect(target.port, target.host, () => socket.send(data));
+    } else if (peers.get(key).ready) {
+      peers.get(key).socket.send(data);
+    }
+    const state = peers.get(key);
+    if (!state.ready && !state.waiting) {
+      state.waiting = true;
+      state.socket.once('connect', () => {
+        state.ready = true;
+      });
+    }
+    clearTimeout(state.timer);
+    state.timer = setTimeout(state.close, c.timeout);
+  });
+  server.bind(listener.port, listener.host);
+  await once(server, 'listening');
+  return {
+    close() {
+      for (const peer of peers.values()) {
+        peer.close();
+      }
+      server.close();
+    },
+  };
+}
+function reverseListener(client, c) {
+  const remote = endpoint(c.reverse);
+  let server;
+  client.on('close', () => server?.close());
+  client.on('request', (accept, reject, name, info) => {
+    if (info.bindAddr !== remote.host || info.bindPort !== remote.port) {
+      reject?.();
+      return;
+    }
+    if (name === 'cancel-tcpip-forward' && server) {
+      server.close();
+      server = null;
+      accept?.();
+      return;
+    }
+    if (name !== 'tcpip-forward' || server) {
+      reject?.();
+      return;
+    }
+    server = net.createServer((socket) => {
+      socket.on('error', () => socket.destroy());
+      if (!allowed(c, socket.remoteAddress)) {
+        socket.destroy();
+        return;
+      }
+      client.forwardOut(
+        remote.host,
+        remote.port,
+        socket.remoteAddress,
+        socket.remotePort,
+        (error, channel) => {
+          if (error) {
+            socket.destroy();
+            return;
+          }
+          bridge(socket, channel);
+        }
+      );
+    });
+    server.once('error', () => {
+      server = null;
+      reject?.();
+    });
+    server.listen(remote.port, remote.host, () => accept?.());
+  });
+}
+async function sshGateway(c, pool, sockets) {
+  const { Server, utils } = (await import('ssh2')).default;
+  const key = utils.parseKey(readFileSync(c.clientKey));
+  requireValue(!Array.isArray(key) && !(key instanceof Error));
+  const server = new Server(
+    { hostKeys: [readFileSync(c.key)] },
+    (client, info) => {
+      const session = { destroy: () => client.end() };
+      sockets.add(session);
+      client.once('close', () => sockets.delete(session));
+      client.on('error', () => client.end());
+      if (!allowed(c, info.ip)) {
+        client.end();
+        return;
+      }
+      client.on('authentication', (ctx) => {
+        if (
+          ctx.method === 'publickey' &&
+          ctx.key.data.equals(key.getPublicSSH()) &&
+          (!ctx.signature ||
+            key.verify(ctx.blob, ctx.signature, ctx.hashAlgo) === true)
+        ) {
+          ctx.accept();
+        } else {
+          ctx.reject();
+        }
+      });
+      if (c.reverse) {
+        client.once('ready', () => reverseListener(client, c));
+      }
+      client.on('ready', () =>
+        client.on('tcpip', (accept, reject, req) => {
+          try {
+            const dest = checkDestination(c, {
+              host: req.destIP,
+              port: req.destPort,
+            });
+            pool.open(dest).then((out) => bridge(accept(), out), reject);
+          } catch {
+            reject();
+          }
+        })
+      );
+    }
+  );
+  return server;
+}
+export async function serve(c) {
+  const listener = endpoint(c.listen);
+  if (listener.type === 'udp') {
+    return udpGateway(c, listener);
+  }
+  requireValue(
+    ['tcp', 'tls', 'http', 'https', 'socks5', 'ssh', 'vless'].includes(
+      listener.type
+    ),
+    'Unknown listener'
+  );
+  requireValue(c.target || c.probe, 'Need a target or probe');
+  if (['tcp', 'tls'].includes(listener.type)) {
+    requireValue(c.target);
+  }
+  const pool = new Pool(c);
+  const sockets = new Set();
+  const accept = (socket) => {
+    socket.on('error', () => socket.destroy());
+    if (!allowed(c, socket.remoteAddress)) {
+      socket.destroy();
+      return;
+    }
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    forward(socket, c, listener, pool);
+  };
+  const server = await createListener(c, listener, pool, accept, sockets);
+  server.listen(listener.port, listener.host);
+  await once(server, 'listening');
+  pool.refresh();
+  const timer = globalThis.setInterval(() => pool.refresh(), c.interval);
+  return {
+    pool,
+    close() {
+      globalThis.clearInterval(timer);
+      for (const socket of sockets) {
+        socket.destroy();
+      }
+      server.close();
+    },
+  };
+}
+function createListener(c, listener, pool, accept, sockets) {
+  if (listener.type === 'ssh') {
+    return sshGateway(c, pool, sockets);
+  }
+  if (['tls', 'https', 'vless'].includes(listener.type)) {
+    requireValue(c.key && c.cert, 'TLS requires cert and key');
+    return tls.createServer(
+      {
+        ...credentials(c),
+        requestCert: Boolean(c.ca),
+        rejectUnauthorized: true,
+        handshakeTimeout: c.timeout,
+      },
+      accept
+    );
+  }
+  return net.createServer(accept);
+}
+export async function reverse(c) {
+  const hop = endpoint(c.via[0][0]);
+  const remote = endpoint(c.reverse);
+  const target = endpoint(c.target);
+  requireValue(hop.type === 'ssh' && remote.type === 'tcp');
+  const socket = net.connect(hop.port, hop.host);
+  socket.on('error', () => socket.destroy());
+  const client = await login(socket, hop, c).catch((error) => {
+    socket.destroy();
+    throw error;
+  });
+  client.on('tcp connection', (info, accept, reject) => {
+    if (!allowed(c, info.srcIP)) {
+      reject();
+      return;
+    }
+    dial([], target, c).then((out) => bridge(accept(), out), reject);
+  });
+  await new Promise((resolve, reject) =>
+    client.forwardIn(remote.host, remote.port, (err) =>
+      err ? reject(err) : resolve()
+    )
+  ).catch((error) => {
+    client.end();
+    throw error;
+  });
+  return { close: () => client.end(), closed: once(client, 'close') };
+}

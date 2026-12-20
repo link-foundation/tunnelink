@@ -1,0 +1,178 @@
+import { parseArgs } from 'node:util';
+import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { createInterface } from 'node:readline/promises';
+import {
+  fields,
+  lists,
+  normalize,
+  readConfig,
+  serialize,
+  requireValue,
+} from './config.js';
+import { reverse, serve } from './gateway.js';
+import { render } from './adapters.js';
+import {
+  diagnose,
+  install,
+  runContainer,
+  runEngine,
+  serviceUnit,
+  testPaths,
+} from './system.js';
+
+const help = {
+  start:
+    'tunnelink <command> [--config FILE] [--listen URI] [--target URI] [--via URI,URI] [--probe HTTPS_URL]. Reads .lenv by default. Run docs WORD to search.',
+  serve:
+    'serve starts a native listener. TCP and UDP forward to target. TLS uses cert and key. HTTPS and HTTP accept CONNECT. SOCKS5, SSH and VLESS accept only configured destinations.',
+  via: 'Repeat --via for parallel paths. Separate nested hops with commas. A .lenv via link lists hops in order. A successful end-to-end probe enables each path. Failed paths are penalized.',
+  firewall:
+    'allow and deny are source CIDR lists. Deny wins. Default loopback only. destinations are explicit TCP URLs for proxy requests. Add a ca to TLS listeners for mutual authentication.',
+  ssh: 'ssh://user@host:22?pin=SHA256%3A... requires a verified host fingerprint and --identity FILE or a private configuration password. reverse uses --reverse tcp://host:port on the SSH server.',
+  vpn: 'run --engine sing-box starts full TUN. run --engine xray starts SOCKS. Supply --probe https://host:443. VLESS links accept security, sni, pbk, sid, fp, flow, type and path. REALITY requires an engine.',
+  routing:
+    'direct CIDRs and domains bypass the VPN. Bundled groups include geoip:private, geoip:ru and geosite:category-ru. DNS goes through the pool. ipv6 defaults to false.',
+  test: 'test probes each configured path. diagnose checks interfaces, resolver, routing, service, privileges and ports. --engine sing-box or xray tests via ephemeral loopback proxies.',
+  export:
+    'export TOOL --output FILE writes private lenv, yaml, json, xml, nginx, traefik, iptables, ssh, docker, sing-box or xray. Console output is always redacted. migrate --output FILE saves private .lenv.',
+  install:
+    'install --apply installs systemd boot persistence and restart on Linux. Without --apply prints the unit. container --apply runs an image behind a mutually authenticated TLS gateway.',
+  tui: 'tui opens an interactive terminal menu. --explain displays offline docs. --config accepts .lenv, JSON, YAML and a file containing a VLESS link.',
+};
+function explain(word = '') {
+  return (
+    Object.values(help)
+      .filter((line) => line.toLowerCase().includes(word.toLowerCase()))
+      .join('\n') || 'No matching topic'
+  );
+}
+export function options(argv) {
+  const schema = Object.fromEntries(
+    [...fields, 'config', 'output'].map((key) => [
+      key,
+      { type: 'string', multiple: lists.includes(key) },
+    ])
+  );
+  for (const name of ['apply', 'help', 'explain']) {
+    schema[name] = { type: 'boolean' };
+  }
+  const { positionals, values } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: schema,
+  });
+  const { config, output, apply, help: usage, explain: docs, ...opts } = values;
+  const [cmd = 'docs', arg] = positionals;
+  if (usage || docs || cmd === 'docs') {
+    return { docs: explain(arg) };
+  }
+  const file = config ?? '.lenv';
+  const base =
+    config || existsSync(file)
+      ? readConfig(readFileSync(file, 'utf8'), file.split('.').at(-1))
+      : {};
+  if (opts.via) {
+    opts.via = opts.via.map((value) => value.split(','));
+  }
+  if (arg?.startsWith('vless://')) {
+    opts.via = [arg];
+  }
+  return { cmd, arg, output, apply, c: normalize({ ...base, ...opts }) };
+}
+async function menu(c) {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    for (;;) {
+      const answer = await rl.question(
+        '[d]iagnose  [t]est  [c]onfiguration  [s]erve  [q]uit > '
+      );
+      if (answer === 'q') {
+        return;
+      }
+      if (answer === 's') {
+        return serve(c);
+      }
+      if (answer === 't') {
+        console.table(await testPaths(c));
+      }
+      if (answer === 'd') {
+        console.table(await diagnose(c));
+      }
+      if (answer === 'c') {
+        console.log(serialize(c));
+      }
+    }
+  } finally {
+    rl.close();
+  }
+}
+async function startContainer(c) {
+  const proc = runContainer(c);
+  try {
+    const gateway = await serve(c);
+    proc.closed.then(() => gateway.close());
+    return {
+      close() {
+        proc.close();
+        gateway.close();
+      },
+      closed: proc.closed,
+    };
+  } catch (error) {
+    proc.close();
+    throw error;
+  }
+}
+function execute({ cmd, arg, output, apply, c }) {
+  switch (cmd) {
+    case 'serve':
+      return serve(c);
+    case 'reverse':
+      return reverse(c);
+    case 'run':
+      return runEngine(c);
+    case 'diagnose':
+      return diagnose(c);
+    case 'test':
+      return testPaths(c);
+    case 'install':
+      return apply ? install(c) : serviceUnit();
+    case 'container':
+      return apply ? startContainer(c) : render(c, 'docker');
+    case 'tui':
+      return menu(c);
+    case 'migrate':
+    case 'export': {
+      const value = render(c, cmd === 'migrate' ? 'lenv' : arg, {
+        privateData: Boolean(output),
+      });
+      if (!output) {
+        return value;
+      }
+      writeFileSync(output, value, { mode: 0o600, flag: 'wx' });
+      return 'Saved private configuration';
+    }
+    default:
+      throw new Error('Unknown command');
+  }
+}
+export async function cli(argv) {
+  const request = options(argv);
+  const result = request.docs ?? (await execute(request));
+  if (result?.close) {
+    const stop = () => result.close();
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+    if (result.closed) {
+      const code = await result.closed;
+      requireValue(!code || Array.isArray(code), 'Process failed');
+    }
+  } else if (result) {
+    console.log(
+      typeof result === 'string' ? result : JSON.stringify(result, null, 2)
+    );
+    if (Array.isArray(result) && result.some((item) => !item.ok)) {
+      process.exitCode = 1;
+    }
+  }
+}

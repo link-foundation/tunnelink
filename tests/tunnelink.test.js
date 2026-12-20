@@ -1,0 +1,226 @@
+import { describe, it } from 'test-anywhere';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+import dgram from 'node:dgram';
+import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import {
+  allowed,
+  normalize,
+  readConfig,
+  serialize,
+  serve,
+  render,
+  testPaths,
+  Pool,
+} from '../src/index.js';
+import { endpoint } from '../src/config.js';
+import { options } from '../src/cli.js';
+import { dial, take } from '../src/transport.js';
+import { serviceUnit } from '../src/system.js';
+
+const local = '127.0.0.1';
+const privateData = { privateData: true };
+const link =
+  'vless://11111111-2222-3333-4444-555555555555@vpn.invalid:443?security=reality&sni=site.invalid&fp=chrome&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sid=0123&flow=xtls-rprx-vision';
+async function echo() {
+  const server = net.createServer((socket) => {
+    socket.on('error', () => socket.destroy());
+    socket.pipe(socket);
+  });
+  server.listen(0, local);
+  await once(server, 'listening');
+  return server;
+}
+async function free(type = 'tcp') {
+  const server = await echo();
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return `${type}://${local}:${port}`;
+}
+async function exchange(socket) {
+  try {
+    socket.write('hello');
+    assert.equal((await take(socket, 5)).toString(), 'hello');
+  } finally {
+    socket.destroy();
+  }
+}
+describe('tunnelink configuration', () => {
+  it('round trips repeated paths, ACLs and nested URI values without sharing credentials', () => {
+    const c = normalize({
+      via: [[link, 'ssh://user@b:22'], ['http://a:80']],
+      target: 'tcp://app:80',
+      deny: ['192.0.2.0/24'],
+    });
+    assert.deepEqual(normalize(readConfig(serialize(c, privateData))), c);
+    assert.deepEqual(
+      normalize(readConfig(render(c, 'yaml', privateData), 'yaml')),
+      c
+    );
+    assert.ok(render(c, 'xml', privateData).includes('&amp;'));
+    for (const tool of ['lenv', 'sing-box', 'json', 'xml', 'yaml', 'xray']) {
+      assert.doesNotMatch(
+        render(c, tool),
+        /111111|site.invalid|vpn.invalid|ssh:|app:/
+      );
+    }
+    assert.throws(() => normalize({ allow: [] }));
+    assert.throws(() => normalize({ allow: ['oops'] }));
+    assert.throws(() => normalize({ listen: 'tcp://localhost:65536' }));
+    assert.throws(() => readConfig('allow: x\nunknown: y'));
+    assert.deepEqual(
+      options(['test', '--via', 'http://a:80,socks5://b:88', '--via', link]).c
+        .via,
+      [['http://a:80', 'socks5://b:88'], [link]]
+    );
+  });
+  it('imports VLESS from Xray and migrates legacy DNS and geo rules', () => {
+    const x = JSON.parse(
+      render(normalize(readConfig(link)), 'xray', privateData)
+    );
+    x.dns.servers = [{ address: 'udp://192.0.2.1:53' }];
+    x.routing.rules.push({
+      outboundTag: 'direct',
+      geoip: ['private'],
+      geosite: ['category-ru'],
+    });
+    const c = normalize(readConfig(JSON.stringify(x)));
+    const config = JSON.parse(render(c, 'sing-box', privateData));
+    assert.equal(config.outbounds[0].tls.reality.short_id, '0123');
+    assert.equal(config.outbounds[0].flow, 'xtls-rprx-vision');
+    assert.equal(config.dns.servers[0].server, '192.0.2.1');
+    assert.equal(config.dns.servers[0].detour, 'pool');
+    assert.equal(config.route.final, 'pool');
+    assert.equal(config.route.rule_set[0].rules.length, 2);
+    assert.equal(config.inbounds[0].strict_route, true);
+    assert.equal(config.inbounds[0].dns_mode, 'hijack');
+    assert.throws(() =>
+      render(
+        normalize({ via: [link.replace('0123', 'ZZ')] }),
+        'sing-box',
+        privateData
+      )
+    );
+  });
+  it('provides firewall, TLS, system and tool adapters', () => {
+    const c = normalize({
+      via: ['ssh://user@host:22'],
+      target: 'tcp://127.0.0.1:9000',
+      listen: 'tls://127.0.0.1:8443',
+      key: 'key',
+      ca: 'ca',
+      cert: 'crt',
+      containerPort: 80,
+      image: 'example:1',
+    });
+    for (const [tool, pattern] of Object.entries({
+      docker: /127.0.0.1:9000:80/,
+      nginx: /ssl_verify_client on/,
+      traefik: /RequireAndVerifyClientCert/,
+      ssh: /LocalForward/,
+      iptables: /--dport 8443 -j DROP/,
+    })) {
+      assert.match(render(c, tool, privateData), pattern);
+    }
+    assert.match(serviceUnit(), /Restart=always/);
+    assert.match(serviceUnit(), /WantedBy=multi-user.target/);
+    assert.equal(allowed(c, '::ffff:127.0.0.1'), true);
+    assert.equal(allowed(c, '192.0.2.1'), false);
+    assert.equal(allowed({ ...c, deny: ['127.0.0.1/32'] }, local), false);
+    assert.throws(() => render({ ...c, ca: undefined }, 'docker', privateData));
+  });
+  it('matches the shared policy observations', () => {
+    for (const line of readFileSync('tests/fixtures/policy.tsv', 'utf8')
+      .trim()
+      .split(/\r?\n/)) {
+      const [allow, deny, source, expected] = line.split('\t');
+      assert.equal(
+        allowed(normalize({ allow: [allow], deny: [deny] }), source),
+        expected === 'allow'
+      );
+    }
+  });
+});
+describe('native listeners', () => {
+  it('carries real traffic through nested CONNECT and SOCKS with a dead first hop', async () => {
+    const server = await echo();
+    const target = `tcp://${local}:${server.address().port}`;
+    const gateways = [];
+    try {
+      const socks = await free('socks5');
+      gateways.push(await serve(normalize({ listen: socks, target })));
+      const http = await free('http');
+      gateways.push(
+        await serve(normalize({ listen: http, target, destinations: [socks] }))
+      );
+      const c = normalize({
+        listen: await free(),
+        target,
+        via: [[await free('socks5')], [http, socks]],
+        timeout: 1000,
+      });
+      gateways.push(await serve(c));
+      const results = await testPaths(c);
+      assert.deepEqual(
+        results.map((r) => r.ok),
+        [false, true]
+      );
+      await exchange(await dial([], endpoint(c.listen), c));
+      await assert.rejects(dial([http], endpoint('tcp://127.0.0.1:1'), c));
+    } finally {
+      for (const gateway of gateways.reverse()) {
+        gateway.close();
+      }
+      server.close();
+    }
+  });
+  it('forwards UDP replies to the originating peer', async () => {
+    const origin = dgram.createSocket('udp4');
+    const peer = dgram.createSocket('udp4');
+    origin.on('message', (data, r) => origin.send(data, r.port, r.address));
+    origin.bind(0, local);
+    await once(origin, 'listening');
+    const listen = await free('udp');
+    const gateway = await serve(
+      normalize({ listen, target: `udp://${local}:${origin.address().port}` })
+    );
+    try {
+      const reply = once(peer, 'message');
+      peer.send(Buffer.from('ping'), endpoint(listen).port, local);
+      assert.equal((await reply)[0].toString(), 'ping');
+    } finally {
+      peer.close();
+      origin.close();
+      gateway.close();
+    }
+  });
+  it('promotes only proven paths before the slow batch finishes', async () => {
+    const server = await echo();
+    const target = `tcp://${local}:${server.address().port}`;
+    const c = normalize({ target, via: [] });
+    let fail;
+    const pool = new Pool(c, (chain) =>
+      chain.length
+        ? new Promise((resolve, reject) => {
+            fail = reject;
+          })
+        : Promise.resolve()
+    );
+    pool.links.unshift({
+      chain: ['http://slow.invalid'],
+      index: 1,
+      failures: 0,
+      ok: false,
+    });
+    try {
+      await exchange(await pool.open(endpoint(target)));
+      assert.equal(pool.links[0].ok, false);
+      fail(new Error('down'));
+      await pool.round;
+      assert.equal(pool.links[0].failures, 2);
+    } finally {
+      server.close();
+    }
+  });
+});
