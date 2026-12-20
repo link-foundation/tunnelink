@@ -1,6 +1,12 @@
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { mkdtempSync, statSync, readFileSync, rmSync } from 'node:fs';
+import {
+  mkdtempSync,
+  statSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
@@ -9,6 +15,7 @@ import {
   delay,
   runEngine,
   normalize,
+  readConfig,
 } from '../src/tunnelink.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'tunnelink-cli-'));
@@ -26,6 +33,43 @@ function run(args, success = true) {
     /private.invalid|11111111/
   );
   return success ? result.stdout : result.stderr;
+}
+function migrateRules() {
+  const profile = JSON.parse(readFileSync(join(dir, 'vpn.json'), 'utf8'));
+  profile.route.rule_set = [
+    { type: 'local', tag: 'lan', format: 'binary', path: 'ignored.srs' },
+  ];
+  profile.route.rules.push({ rule_set: 'lan', outbound: 'direct' });
+  writeFileSync(join(dir, 'input.json'), JSON.stringify(profile));
+  const args = ['migrate', '--config', 'input.json'];
+  const files = ['--rule-set', 'lan=source.srs'];
+  const input = JSON.stringify({
+    version: 3,
+    rules: [{ ip_cidr: ['10.0.0.0/8'] }, { domain_suffix: ['corp.invalid'] }],
+  });
+  writeFileSync(join(dir, 'source.srs'), input);
+  assert.match(run(args, false), /--rule-set/);
+  run([...args, ...files, ...files], false);
+  run([...args, '--rule-set', 'other=source.srs'], false);
+  function checkRules(output) {
+    run([...args, ...files, '--output', output]);
+    const saved = readConfig(readFileSync(join(dir, output), 'utf8'));
+    assert.deepEqual(saved.direct, ['10.0.0.0/8']);
+    assert.deepEqual(saved.domains, ['corp.invalid']);
+  }
+  checkRules('source.lenv');
+  if (process.argv.includes('--binary-rules')) {
+    execFileSync(
+      'sing-box',
+      ['rule-set', 'compile', 'stdin', '-o', 'source.srs'],
+      {
+        cwd: dir,
+        input,
+      }
+    );
+    checkRules('binary.lenv');
+    console.log('Verified JSON source and binary SRS migration');
+  }
 }
 try {
   assert.equal(add(1, 2), 3);
@@ -45,6 +89,7 @@ try {
     JSON.parse(readFileSync(join(dir, 'vpn.json'), 'utf8')).outbounds[0].server,
     'private.invalid'
   );
+  migrateRules();
   assert.equal(typeof JSON.parse(run(['diagnose'])).portFree, 'boolean');
   assert.match(run(['tui']), /diagnose/);
   assert.match(run(['install']), /Restart=always/);

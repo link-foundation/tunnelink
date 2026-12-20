@@ -220,5 +220,11 @@
     "status": "complete",
     "evidence": "tests/tunnelink.test.js",
     "assertion": "refuses stream exports"
+  },
+  "behavior.ruleFiles": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "Verified JSON source and binary SRS migration"
   }
 }

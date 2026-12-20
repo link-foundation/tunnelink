@@ -10,6 +10,7 @@ import {
   requireValue,
 } from './config.js';
 import { reverse, serve } from './gateway.js';
+import { ruleFiles } from './rule-files.js';
 import { render } from './adapters.js';
 import {
   diagnose,
@@ -38,6 +39,8 @@ const help = {
   dns: 'diagnose --dnsCheck NAME --dnsExpected IP checks a controlled DNS record. Default is the system resolver. Supply --dnsResolver udp://IP:PORT to test a specific resolver.',
   export:
     'export TOOL --output FILE writes private lenv, yaml, json, xml, nginx, traefik, iptables, ssh, docker, ngrok, sing-box or xray. Console output is always redacted. migrate --output FILE saves private .lenv.',
+  rules:
+    'migrate --config profile.json --rule-set TAG=FILE --output private.lenv imports an explicitly supplied direct rule set. Repeat for more tags. JSON source works with any extension. Compiled SRS needs sing-box on PATH.',
   install:
     'install --apply installs systemd boot persistence and restart on Linux. Without --apply prints the unit. container --apply runs an image behind a mutually authenticated TLS gateway.',
   tui: 'tui opens an interactive terminal menu. --explain displays offline docs. --config accepts .lenv, JSON, YAML and a file containing a VLESS link.',
@@ -56,6 +59,7 @@ export function options(argv) {
       { type: 'string', multiple: lists.includes(key) },
     ])
   );
+  schema['rule-set'] = { type: 'string', multiple: true };
   for (const name of ['apply', 'help', 'explain']) {
     schema[name] = { type: 'boolean' };
   }
@@ -64,15 +68,31 @@ export function options(argv) {
     allowPositionals: true,
     options: schema,
   });
-  const { config, output, apply, help: usage, explain: docs, ...opts } = values;
+  const {
+    config,
+    output,
+    apply,
+    help: usage,
+    explain: docs,
+    'rule-set': rules,
+    ...opts
+  } = values;
   const [cmd = 'docs', arg] = positionals;
   if (usage || docs || cmd === 'docs') {
     return { docs: explain(arg) };
   }
+  requireValue(
+    !rules || (cmd === 'migrate' && config),
+    'Use --rule-set with migrate --config'
+  );
   const file = config ?? '.lenv';
   const base =
     config || existsSync(file)
-      ? readConfig(readFileSync(file, 'utf8'), file.split('.').at(-1))
+      ? readConfig(
+          readFileSync(file, 'utf8'),
+          file.split('.').at(-1),
+          ruleFiles(rules)
+        )
       : {};
   if (opts.via) {
     opts.via = opts.via.map((value) => value.split(','));

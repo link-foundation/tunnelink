@@ -218,7 +218,7 @@ function importDNS(server) {
     server.server_port ?? { tls: 853, https: 443 }[server.type] ?? 53;
   return `${server.type}://${address(server.server)}:${port}${server.path ?? ''}`;
 }
-function importTool(data) {
+function importTool(data, sources) {
   const via = importPaths(data.outbounds);
   const dns = data.dns?.servers?.[0];
   const result = { via, direct: [], domains: [] };
@@ -231,11 +231,13 @@ function importTool(data) {
   }
   const rules = data.route?.rules ?? data.routing?.rules ?? [];
   importRules(result, rules);
-  importSets(data.route?.rule_set ?? [], rules, result);
+  importSets(data.route?.rule_set ?? [], rules, result, sources);
   return result;
 }
-function importSets(sets, rules, result) {
+function importSets(sets, rules, result, sources) {
+  const unused = new Set(sources.keys());
   const tags = new Set(sets.map((entry) => entry.tag));
+  requireValue(tags.size === sets.length, 'Duplicate rule set tag');
   for (const rule of rules) {
     if (rule.outbound === 'direct' && rule.rule_set) {
       requireValue(
@@ -252,16 +254,22 @@ function importSets(sets, rules, result) {
           [rule.rule_set].flat().includes(entry.tag)
       )
     ) {
+      const inline = entry.type === 'inline';
+      const source = inline ? entry : sources.get(entry.tag);
       requireValue(
-        entry.type === 'inline',
-        'Supply local inline rules for migration'
+        Array.isArray(source?.rules) && source.rules.length,
+        'Supply local rules with --rule-set TAG=FILE'
       );
+      if (!inline) {
+        unused.delete(entry.tag);
+      }
       importRules(
         result,
-        entry.rules.map((r) => ({ ...r, outbound: 'direct' }))
+        source.rules.map((r) => ({ ...r, outbound: 'direct' }))
       );
     }
   }
+  requireValue(!unused.size, 'Unused rule set input');
 }
 function importRules(result, rules) {
   for (const rule of rules) {
@@ -305,19 +313,24 @@ function importRules(result, rules) {
     }
   }
 }
-export function readConfig(text, format = 'lenv') {
+export function readConfig(text, format = 'lenv', sources = new Map()) {
   const input = text.trim();
-  if (/^[a-z][\w+.-]*:\/\//i.test(input)) {
+  if (!sources.size && /^[a-z][\w+.-]*:\/\//i.test(input)) {
     return { via: [input] };
   }
   if (
+    sources.size ||
     format === 'yaml' ||
     format === 'yml' ||
     format === 'json' ||
     input.startsWith('{')
   ) {
     const data = parse(input, { maxAliasCount: 10 });
-    return data.outbounds ? importTool(data) : data;
+    requireValue(
+      !sources.size || data?.outbounds,
+      'Rule sets require a VPN profile'
+    );
+    return data.outbounds ? importTool(data, sources) : data;
   }
   return fromLinks(input);
 }

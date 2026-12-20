@@ -29,6 +29,7 @@ const behaviors = [
   'fragments',
   'reverseUDP',
   'streamRefusal',
+  'ruleFiles',
 ];
 const native = ['tcp', 'udp', 'cidr', 'refusal', 'shutdown'];
 const files = [
@@ -38,6 +39,7 @@ const files = [
   'src/gateway.js',
   'src/ingress.js',
   'src/reverse-udp.js',
+  'src/rule-files.js',
   'src/index.d.ts',
   'src/transport.js',
   'src/forward.js',

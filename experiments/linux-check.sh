@@ -16,6 +16,7 @@ echo 'b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82  xray.zip
 unzip -q xray.zip xray
 chmod +x xray
 cd - >/dev/null
+PATH="$root:$PATH" node experiments/cli-check.mjs --binary-rules
 node experiments/service-check.mjs --systemd
 # The separate mount hides the host resolver bus. No public traffic is possible.
 sudo systemd-run --wait --pipe --collect --working-directory="$PWD" \

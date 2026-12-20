@@ -63,7 +63,11 @@ export interface Handle {
   closed?: Promise<unknown>;
   pool?: Pool;
 }
-export declare function readConfig(text: string, format?: string): Input;
+export declare function readConfig(
+  text: string,
+  format?: string,
+  sources?: ReadonlyMap<string, { rules: Record<string, unknown>[] }>
+): Input;
 export declare function normalize(data?: Input): Config;
 export declare function allowed(c: Config, source: string): boolean;
 export declare function serialize(
