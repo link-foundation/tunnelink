@@ -452,7 +452,7 @@ jobs:
 
       - name: Smoke test the packaged CLI without network access
         if: steps.docker_config.outputs.enabled == 'true'
-        timeout-minutes: 2
+        timeout-minutes: 1
         env:
           IMAGE: pr-check:${{ github.sha }}
         run: |
