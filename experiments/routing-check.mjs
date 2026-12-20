@@ -2,14 +2,13 @@
 import assert from 'node:assert/strict';
 import { networkInterfaces } from 'node:os';
 import { readlinkSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import dgram from 'node:dgram';
-import { Resolver } from 'node:dns/promises';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import { diagnose, runEngine } from '../src/tunnelink.js';
+import { diagnose, render, runEngine } from '../src/tunnelink.js';
 
-export async function verifyRoutes(config) {
+export function prepareNetwork() {
   assert.ok(process.env.HOST_NETNS);
   assert.notEqual(readlinkSync('/proc/self/ns/net'), process.env.HOST_NETNS);
   assert.deepEqual(Object.keys(networkInterfaces()), ['lo']);
@@ -18,7 +17,9 @@ export async function verifyRoutes(config) {
   ip('addr', 'add', '198.51.100.1/24', 'dev', 'fixture0');
   ip('link', 'set', 'fixture0', 'up');
   ip('route', 'add', 'default', 'dev', 'fixture0');
+}
 
+export async function verifyRoutes(config, tun) {
   const dns = dgram.createSocket('udp4');
   dns.bind(0, '127.0.0.1');
   await once(dns, 'listening');
@@ -38,22 +39,48 @@ export async function verifyRoutes(config) {
     ...config,
     dns: `udp://127.0.0.1:${dns.address().port}`,
     target: 'tcp://192.0.2.1:8080',
+    dnsCheck: 'fixture.invalid',
+    dnsExpected: '192.0.2.9',
+    dnsResolver: `udp://127.0.0.1:${dns.address().port}`,
     direct: [],
     domains: [],
   };
   let handle;
   try {
+    const check = await diagnose(c);
+    assert.equal(check.dnsCheck, 'matched');
+    assert.doesNotMatch(JSON.stringify(check), /fixture.invalid|192\.0\.2/);
+    assert.equal(
+      (await diagnose({ ...c, dnsExpected: '192.0.2.10' })).dnsCheck,
+      'mismatch'
+    );
+    console.log('Verified DNS match, mismatch and redaction');
+    if (!tun) {
+      return;
+    }
+    queries = 0;
+    // There is no reachable network or DNS service at this documentation IP.
+    c.dnsResolver = 'udp://192.0.2.53:53';
     handle = await runEngine(c);
     for (let i = 0; i < 60 && !networkInterfaces().tunnelink; i++) {
+      if (handle.child.exitCode !== null) {
+        break;
+      }
       await delay(100);
+    }
+    if (!networkInterfaces().tunnelink && handle.child.exitCode !== null) {
+      // Only replay this synthetic, offline fixture to surface a startup error.
+      const trace = spawnSync('sing-box', ['run', '-c', 'stdin'], {
+        input: render(c, 'sing-box', { privateData: true }),
+        timeout: 3000,
+        encoding: 'utf8',
+      });
+      console.error(trace.stderr?.slice(-1000));
     }
     assert.ok(networkInterfaces().tunnelink, 'TUN failed to start');
     const status = await diagnose(c);
     assert.equal(status.targetRoute, 'tun');
-    const resolver = new Resolver({ timeout: 2000, tries: 2 });
-    // There is no reachable network or DNS service at this documentation IP.
-    resolver.setServers(['192.0.2.53']);
-    assert.deepEqual(await resolver.resolve4('fixture.invalid'), ['192.0.2.9']);
+    assert.equal(status.dnsCheck, 'matched');
     assert.ok(queries > 0);
     console.log(
       'Verified TUN route and intercepted DNS against a private responder'

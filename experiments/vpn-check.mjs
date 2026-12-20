@@ -5,6 +5,12 @@ import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { normalize, render, testPaths } from '../src/tunnelink.js';
 
+import { prepareNetwork, verifyRoutes } from './routing-check.mjs';
+
+const tun = process.argv.includes('--tun');
+if (tun) {
+  prepareNetwork();
+}
 const origin = createServer((req, res) => {
   res.writeHead(204);
   res.end();
@@ -55,9 +61,8 @@ try {
     );
     const [result] = await testPaths(c);
     assert.equal(result.ok, true, engine);
-    if (engine === 'sing-box' && process.argv.includes('--tun')) {
-      const { verifyRoutes } = await import('./routing-check.mjs');
-      await verifyRoutes(c);
+    if (engine === 'sing-box') {
+      await verifyRoutes(c, tun);
     }
     console.log(
       `${engine} accepted the configuration and forwarded an HTTP probe`

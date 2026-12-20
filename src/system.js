@@ -12,9 +12,11 @@ import { networkInterfaces, release } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import net from 'node:net';
+import { Resolver } from 'node:dns/promises';
+import ip from 'ipaddr.js';
 import dgram from 'node:dgram';
 import { setTimeout as delay } from 'node:timers/promises';
-import { endpoint, requireValue, serialize } from './config.js';
+import { address, endpoint, requireValue, serialize } from './config.js';
 import { Pool, probe } from './gateway.js';
 import { render, containerArgs } from './adapters.js';
 import { singBox } from './vpn.js';
@@ -64,6 +66,37 @@ function routeStatus(value) {
   }
   return /\bdev tunnelink\b/.test(route) ? 'tun' : 'other';
 }
+async function verifyDns(c) {
+  if (!c.dnsCheck && !c.dnsExpected && !c.dnsResolver) {
+    return 'unset';
+  }
+  const family = net.isIP(c.dnsExpected);
+  requireValue(
+    family && c.dnsCheck && /^[a-z0-9._-]+$/i.test(c.dnsCheck),
+    'Supply a DNS check name and expected address'
+  );
+  const resolver = new Resolver({ timeout: c.timeout, tries: 1 });
+  if (c.dnsResolver) {
+    const { type, host, port } = endpoint(c.dnsResolver);
+    requireValue(
+      type === 'udp' && net.isIP(host),
+      'Use a numeric UDP resolver for the DNS check'
+    );
+    resolver.setServers([`${address(host)}:${port}`]);
+  }
+  try {
+    const answers = await resolver.resolve(
+      c.dnsCheck,
+      family === 4 ? 'A' : 'AAAA'
+    );
+    const expected = ip.parse(c.dnsExpected).toString();
+    return answers.some((v) => ip.parse(v).toString() === expected)
+      ? 'matched'
+      : 'mismatch';
+  } catch {
+    return 'failed';
+  }
+}
 export async function diagnose(c) {
   const l = endpoint(c.listen);
   const interfaces = Object.values(networkInterfaces()).flat();
@@ -92,6 +125,7 @@ export async function diagnose(c) {
     portFree: Boolean(await portStatus(l.host, l.port, l.type === 'udp')),
     targetRoute: routeStatus(c.target),
     dnsRoute: routeStatus(c.dns),
+    dnsCheck: await verifyDns(c),
     service: check('systemctl', ['is-active', 'tunnelink']) !== null,
   };
 }

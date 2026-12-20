@@ -19,6 +19,8 @@ cd - >/dev/null
 node experiments/service-check.mjs --systemd
 # The separate mount hides the host resolver bus. No public traffic is possible.
 sudo systemd-run --wait --pipe --collect --working-directory="$PWD" \
+  --uid="$(id -u)" --gid="$(id -g)" \
+  --property='AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE' \
   --property=PrivateNetwork=yes --property=TemporaryFileSystem=/run \
   --property=ProtectSystem=strict --property=NoNewPrivileges=yes \
   --property='CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE' \

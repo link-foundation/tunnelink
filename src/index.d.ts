@@ -35,6 +35,9 @@ export interface Config {
   interval: number;
   ipv6: boolean;
   dns?: string;
+  dnsCheck?: string;
+  dnsExpected?: string;
+  dnsResolver?: string;
   reverse?: string;
   cert?: string;
   key?: string;
