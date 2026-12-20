@@ -269,6 +269,12 @@
     "evidence": "experiments/sites-check.mjs",
     "assertion": "Verified webhook replay"
   },
+  "behavior.realityMigration": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/vpn-check.mjs",
+    "assertion": "Verified REALITY and Vision migration"
+  },
   "behavior.nestedVLESS": {
     "owner": "javascript",
     "status": "complete",

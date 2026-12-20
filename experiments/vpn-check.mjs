@@ -1,9 +1,11 @@
 import { spawn, execFileSync } from 'node:child_process';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { createSecureServer } from 'node:http2';
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import { normalize, render, testPaths } from '../src/tunnelink.js';
+import { normalize, readConfig, render, testPaths } from '../src/tunnelink.js';
 
 import { prepareNetwork, verifyRoutes } from './routing-check.mjs';
 
@@ -12,21 +14,77 @@ if (tun) {
   prepareNetwork();
 }
 await import('./wireguard-check.mjs');
+// REALITY needs a TLS handshake endpoint. Keep both that endpoint and the
+// HTTP probe on loopback, with fresh keys that never leave the fixture.
+const name = 'fixture.invalid';
+const pem = execFileSync(
+  'openssl',
+  [
+    'req',
+    '-x509',
+    '-newkey',
+    'ec',
+    '-pkeyopt',
+    'ec_paramgen_curve:prime256v1',
+    '-nodes',
+    '-subj',
+    `/CN=${name}`,
+    '-days',
+    '1',
+    '-keyout',
+    '-',
+  ],
+  { stdio: ['ignore', 'pipe', 'ignore'] }
+);
+const handshake = createSecureServer({ key: pem, cert: pem });
+const keys = generateKeyPairSync('x25519').privateKey.export({ format: 'jwk' });
+const flow = 'xtls-rprx-vision';
+let requests = 0;
 const origin = createServer((req, res) => {
+  requests++;
   res.writeHead(204);
   res.end();
 });
-origin.listen(0, '127.0.0.1');
-await once(origin, 'listening');
+async function listen(server) {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return server.address().port;
+}
+const handshakePort = await listen(handshake);
+const probe = `http://127.0.0.1:${await listen(origin)}`;
 const inbound = createServer();
-inbound.listen(0, '127.0.0.1');
-await once(inbound, 'listening');
-const port = inbound.address().port;
+const encrypted = createServer();
+const port = await listen(inbound);
+const securePort = await listen(encrypted);
 await new Promise((resolve) => inbound.close(resolve));
+await new Promise((resolve) => encrypted.close(resolve));
 const uuid = '11111111-2222-3333-4444-555555555555';
+async function verifyMigration(engine) {
+  const source = engine === 'sing-box' ? 'xray' : 'sing-box';
+  const link = `vless://${uuid}@127.0.0.1:${securePort}?security=reality&sni=${name}&fp=chrome&pbk=${keys.x}&sid=0123&flow=${flow}`;
+  const profile = render(normalize({ via: [link], probe }), source, {
+    privateData: true,
+  });
+  const migrated = normalize({ ...readConfig(profile), engine, probe });
+  const before = requests;
+  const [valid] = await testPaths(migrated);
+  assert.ok(valid.ok && requests > before, engine);
+  const after = requests;
+  const [bad] = await testPaths({
+    ...migrated,
+    via: [[migrated.via[0][0].replace(uuid, randomUUID())]],
+  });
+  assert.equal(bad.ok, false, engine);
+  assert.equal(requests, after, engine);
+  console.log(
+    `Verified REALITY and Vision migration from ${source} to ${engine}`
+  );
+}
 const proc = spawn('sing-box', ['run', '-c', 'stdin'], {
   stdio: ['pipe', 'ignore', 'ignore'],
 });
+const closed = once(proc, 'close');
+proc.stdin.on('error', () => {});
 proc.stdin.end(
   JSON.stringify({
     inbounds: [
@@ -36,16 +94,34 @@ proc.stdin.end(
         listen_port: port,
         users: [{ uuid }],
       },
+      {
+        type: 'vless',
+        listen: '127.0.0.1',
+        listen_port: securePort,
+        users: [{ uuid, flow }],
+        tls: {
+          enabled: true,
+          server_name: name,
+          reality: {
+            enabled: true,
+            handshake: { server: '127.0.0.1', server_port: handshakePort },
+            private_key: keys.d,
+            short_id: ['0123'],
+          },
+        },
+      },
     ],
     outbounds: [{ type: 'direct' }],
   })
 );
 try {
   await delay(250);
+  assert.equal(proc.exitCode, null);
   for (const engine of ['sing-box', 'xray']) {
+    await verifyMigration(engine);
     const c = normalize({
       engine,
-      probe: `http://127.0.0.1:${origin.address().port}`,
+      probe,
       via: [
         `vless://22222222-2222-3333-4444-555555555555@127.0.0.1:${port}?security=none`,
         `vless://${uuid}@127.0.0.1:${port}?security=none`,
@@ -92,5 +168,7 @@ try {
   }
 } finally {
   proc.kill();
+  await closed;
   origin.close();
+  handshake.close();
 }

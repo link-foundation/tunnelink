@@ -31,10 +31,10 @@
   "experiments/sites-check.mjs": "de9e7443c455a8059b2867e8646f80ce75054f86edaef8dc525bcf63ac55efd3",
   "experiments/service-check.mjs": "97c50a885580182ccb4094909c1fbb622f64ec22fcd8f7ab9db29483dec44308",
   "experiments/linux-check.sh": "3f8e3ab9ee8aa5d2a6a6bf03406d5547434bb0ba2527dbeb1ebc7364d09a2b12",
-  "experiments/vpn-check.mjs": "49431bccc143f4cbe0be8ea1e6c4369bb8ccd458403398960d92191d74690b6e",
+  "experiments/vpn-check.mjs": "fe493ef9e94529866108fd7402bf6eae2684e96e3ce158f41f62403096f125ea",
   "experiments/wireguard-check.mjs": "73bce69d28da7a1bed6ebcf6d14c4dd07bad1b1ba8fdd7ac98a3efbbd2271a1d",
   "experiments/routing-check.mjs": "e0a491292251733cedaf46593c131416db450fa092cb51771abf8b5272381e9d",
-  "scripts/forward-gate.mjs": "f7de474e3da9a6964f0b4113569e7cc770a3db06072e9542fb79003f9fc3b982",
+  "scripts/forward-gate.mjs": "054768016ae55c9ca5cae565acf4e53b08df4df619472c4fa538b8f159233396",
   "rust/src/generated.rs": "a5df9f73e8fc8fa52dbc6f0a92a82a459e05f04ba8f949b66f1d7ec414be4137",
-  "rust/features.json": "21a5b509e2d4d7ba6e4268a0b14b223442b2c0d9bd506ca90a583c6e5e911de2"
+  "rust/features.json": "0f7b6900511495f654a5e24c8858d77bf15d698e2bf6a42e0db2637cd8e3ff46"
 }

@@ -27,6 +27,7 @@ const behaviors = [
   'relayPaths',
   'clientPolicy',
   'nestedVLESS',
+  'realityMigration',
   'dnsVerification',
   'sites',
   'inspection',
