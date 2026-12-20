@@ -58,6 +58,23 @@ try {
     'daemon-reload',
   ]);
   assert.ok(!existsSync(file) && !existsSync(unit));
+  for (const dnsCheck of ['mismatch', 'failed']) {
+    await assert.rejects(
+      installService(
+        { ...config, dnsCheck: 'fixture.invalid', dnsExpected: '192.0.2.9' },
+        etc,
+        record,
+        () => ({ service: true, dnsCheck })
+      ),
+      /DNS verification/
+    );
+    assert.deepEqual(actions.slice(-2), [
+      'disable --now tunnelink',
+      'daemon-reload',
+    ]);
+    assert.ok(!existsSync(file) && !existsSync(unit));
+  }
+  console.log('Verified DNS failure rolls back service installation');
   assert.equal(await installService(config, etc, record, verify), true);
   await assert.rejects(installService(config, etc, record, verify), {
     code: 'EEXIST',

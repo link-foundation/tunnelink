@@ -348,7 +348,12 @@ export async function installService(config, etc, systemctl, verify) {
       'Failed service enablement'
     );
     requireValue(systemctl(['is-active', 'tunnelink']), 'Service is inactive');
-    return await verify();
+    const result = await verify();
+    requireValue(
+      !config.dnsCheck || result.dnsCheck === 'matched',
+      'DNS verification failed'
+    );
+    return result;
   } catch (error) {
     if (enabling) {
       requireValue(

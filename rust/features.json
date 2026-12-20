@@ -274,5 +274,11 @@
     "status": "complete",
     "evidence": "experiments/vpn-check.mjs",
     "assertion": "Verified nested VLESS forwarding"
+  },
+  "behavior.dnsVerification": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/service-check.mjs",
+    "assertion": "Verified DNS failure rolls back service installation"
   }
 }

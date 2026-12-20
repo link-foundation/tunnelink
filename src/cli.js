@@ -47,7 +47,7 @@ const help = {
   routing:
     'direct CIDRs and domains bypass the VPN. Bundled groups include geoip:private, geoip:ru and geosite:category-ru. DNS goes through the pool. ipv6 defaults to false.',
   test: 'test probes each configured path. diagnose checks interfaces, resolver, routing, service, privileges and ports. --engine sing-box or xray tests via ephemeral loopback proxies.',
-  dns: 'diagnose --dnsCheck NAME --dnsExpected IP checks a controlled DNS record. Default is the system resolver. Supply --dnsResolver udp://IP:PORT to test a specific resolver.',
+  dns: 'diagnose --dnsCheck NAME --dnsExpected IP checks a controlled DNS record. A failed check exits nonzero and rolls back a new service installation. Default is the system resolver. Supply --dnsResolver udp://IP:PORT to test a specific resolver.',
   export:
     'export TOOL --output FILE writes private lenv, yaml, json, xml, nginx, traefik, iptables, ssh, docker, ngrok, caddy, caddy-local, sing-box or xray. Console output is always redacted. migrate --output FILE saves private .lenv.',
   rules:
@@ -274,7 +274,10 @@ export async function cli(argv) {
     console.log(
       typeof result === 'string' ? result : JSON.stringify(result, null, 2)
     );
-    if (Array.isArray(result) && result.some((item) => !item.ok)) {
+    if (
+      (Array.isArray(result) && result.some((item) => !item.ok)) ||
+      ['failed', 'mismatch'].includes(result.dnsCheck)
+    ) {
       process.exitCode = 1;
     }
   }

@@ -12,8 +12,8 @@
   "src/index.d.ts": "3e308f79266dc6c69297b3e84fe8a637b3f2c29bfff2d783739318fdf1c1d1bf",
   "src/transport.js": "7f2f9d905ba3f1b1bfc031364a5b37f420a98493099c653b8784ece876e88bd2",
   "src/forward.js": "7d7186dda1fa050f6537856a526fbbb555b23b21e71c049a41d80cfc895aabb5",
-  "src/cli.js": "1c5488c3b598d4d79cb241add8dd86732b3fa8c6dc3ba7df4223d4d27616e6af",
-  "src/system.js": "29978940bc5a29be0eda9623fce3b480256a9cfd1225a96cb43467c39202a39d",
+  "src/cli.js": "b5f9e109545d7dfe5b99e47e04735fa27ddbea76320eef8203cfee5df351dfae",
+  "src/system.js": "380ed59a43762fcd5e68a92a1cac3d07ab9013bfe5ed1af95b634d08a7784b3c",
   "src/vpn.js": "ae08885541a247852fbb673a2ebb6f8c774530ac679ab8927d7668fc5673adaf",
   "src/adapters.js": "375b1aa402be30cbe921918c9f073d27d3c01d56b15e29489002e1393d79ea0b",
   "rust/src/main.rs": "1e10849fc0472357a7d255e5e581f1d35f886f599e99b53d7d65f2f265fecb45",
@@ -27,12 +27,12 @@
   "experiments/cli-check.mjs": "ee2333caa0ec9d5bfafbdd91135b8088e587e6f364a469df5b2fac439a46b46b",
   "experiments/secure-transport.mjs": "a3639351634717e10ff853fb81e4a8085bb5df8adfcddbc866059d39eca5b273",
   "experiments/sites-check.mjs": "7f02c15915d05971c235918731882c3c997ee70ea52cceecc87e6be1f5bf6e05",
-  "experiments/service-check.mjs": "50c74a2fe92fb5ab73c71715baa5d48d00164406e9be33b6d5457cc3a245e7bf",
+  "experiments/service-check.mjs": "97c50a885580182ccb4094909c1fbb622f64ec22fcd8f7ab9db29483dec44308",
   "experiments/linux-check.sh": "3f8e3ab9ee8aa5d2a6a6bf03406d5547434bb0ba2527dbeb1ebc7364d09a2b12",
   "experiments/vpn-check.mjs": "49431bccc143f4cbe0be8ea1e6c4369bb8ccd458403398960d92191d74690b6e",
   "experiments/wireguard-check.mjs": "73bce69d28da7a1bed6ebcf6d14c4dd07bad1b1ba8fdd7ac98a3efbbd2271a1d",
-  "experiments/routing-check.mjs": "32ef0643f4cefd8f7e8300323dda929afabcbeee1d2a4b498c414a649699ca0c",
-  "scripts/forward-gate.mjs": "bb0fa0c86821bc8e87f0fa4f658b8fee5fde6a539577f7a213b65ce8f3b6f924",
+  "experiments/routing-check.mjs": "e0a491292251733cedaf46593c131416db450fa092cb51771abf8b5272381e9d",
+  "scripts/forward-gate.mjs": "61c61512e339661ca9c09690b0197ebcb5a5cde9160a95168e82d174143184f9",
   "rust/src/generated.rs": "a5df9f73e8fc8fa52dbc6f0a92a82a459e05f04ba8f949b66f1d7ec414be4137",
-  "rust/features.json": "9e14b83079c31c5dd1c8a672e0d7f1e4445880789c0d82ec843803de828d0f21"
+  "rust/features.json": "2471eb3286810a0ef9f744929a73d65d4e54031a81965a6e3a863f0cf4e896a9"
 }

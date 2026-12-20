@@ -24,6 +24,7 @@ const commands = [
 ];
 const behaviors = [
   'nestedVLESS',
+  'dnsVerification',
   'sites',
   'inspection',
   'caddy',

@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { networkInterfaces } from 'node:os';
 import { readlinkSync } from 'node:fs';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import dgram from 'node:dgram';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -53,6 +54,26 @@ export async function verifyRoutes(config, tun) {
     assert.equal(
       (await diagnose({ ...c, dnsExpected: '192.0.2.10' })).dnsCheck,
       'mismatch'
+    );
+    const cli = (expected) =>
+      promisify(execFile)(process.execPath, [
+        'bin/tunnelink.js',
+        'diagnose',
+        '--dnsCheck',
+        c.dnsCheck,
+        '--dnsResolver',
+        c.dnsResolver,
+        '--dnsExpected',
+        expected,
+      ]);
+    assert.equal(
+      JSON.parse((await cli(c.dnsExpected)).stdout).dnsCheck,
+      'matched'
+    );
+    await assert.rejects(
+      cli('192.0.2.10'),
+      (error) =>
+        error.code === 1 && JSON.parse(error.stdout).dnsCheck === 'mismatch'
     );
     console.log('Verified DNS match, mismatch and redaction');
     if (!tun) {
