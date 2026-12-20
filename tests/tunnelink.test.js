@@ -144,6 +144,14 @@ describe('tunnelink configuration', () => {
   });
 });
 describe('native listeners', () => {
+  it('consumes fragmented handshakes and preserves pipelined bytes', async () => {
+    const input = new PassThrough();
+    const result = take(input, 3);
+    input.write('a');
+    setTimeout(() => input.end('bcd'), 5);
+    assert.equal((await result).toString(), 'abc');
+    assert.equal((await take(input, 1)).toString(), 'd');
+  });
   it('rejects a truncated handshake at EOF', async () => {
     const input = new PassThrough();
     input.end(Buffer.from([0]));
@@ -219,6 +227,25 @@ describe('native listeners', () => {
       server.close();
     }
   });
+  it('requires configured SOCKS credentials without negotiating down to no-auth', async () => {
+    const origin = await echo();
+    const publicUrl = await free('socks5');
+    const listen = publicUrl.replace('://', '://user:pass@');
+    const c = normalize({
+      listen,
+      target: `tcp://${local}:${origin.address().port}`,
+    });
+    const gateway = await serve(c);
+    try {
+      const dest = endpoint(c.target);
+      await exchange(await dial([listen], dest, c));
+      await assert.rejects(dial([publicUrl], dest, c));
+      await assert.rejects(dial([listen.replace('pass', 'wrong')], dest, c));
+    } finally {
+      gateway.close();
+      origin.close();
+    }
+  });
   it('forwards UDP replies to the originating peer', async () => {
     const origin = dgram.createSocket('udp4');
     const peer = dgram.createSocket('udp4');
@@ -239,6 +266,8 @@ describe('native listeners', () => {
       gateway.close();
     }
   });
+});
+describe('health selection', () => {
   it('promotes only proven paths before the slow batch finishes', async () => {
     const server = await echo();
     const target = `tcp://${local}:${server.address().port}`;
@@ -266,5 +295,54 @@ describe('native listeners', () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe('web publishing', () => {
+  it('exports ngrok v3 with the original traffic policy and refuses unsafe translations', () => {
+    const c = normalize({
+      listen: 'https://127.0.0.1:8443',
+      hostname: 'App.Example.org',
+      target: 'http://127.0.0.1:3000',
+      allow: ['192.0.2.0/24'],
+      deny: ['192.0.2.1/32'],
+    });
+    assert.deepEqual(normalize(readConfig(serialize(c, privateData))), c);
+    assert.doesNotMatch(render(c, 'ngrok'), /app.example.org|192\.0\.2/);
+    const doc = readConfig(render(c, 'ngrok', privateData), 'yaml');
+    assert.equal(doc.version, 3);
+    const [entry] = doc.endpoints;
+    assert.equal(entry.url, 'https://app.example.org');
+    assert.equal(entry.upstream.url, c.target);
+    assert.deepEqual(entry.traffic_policy.on_http_request[0].actions, [
+      {
+        type: 'restrict-ips',
+        config: { enforce: true, allow: c.allow, deny: c.deny },
+      },
+    ]);
+    assert.throws(() =>
+      render({ ...c, ca: 'clients.pem' }, 'ngrok', privateData)
+    );
+    assert.throws(() => render(c, 'nginx', privateData));
+    assert.throws(() => render(c, 'unknown'));
+    assert.throws(() => normalize({ listen: 'https://:password@localhost' }));
+  });
+  it('rejects unauthorized sources before dialing a web origin', async () => {
+    const listen = await free('http');
+    const c = normalize({
+      listen,
+      hostname: local,
+      target: await free('http'),
+      deny: ['127.0.0.1/32'],
+    });
+    const edge = await serve(c);
+    try {
+      const result = await fetch(listen);
+      assert.equal(result.status, 403);
+      await result.text();
+    } finally {
+      edge.close();
+    }
+    await assert.rejects(serve({ ...c, via: [['ssh://example.org:22']] }));
   });
 });

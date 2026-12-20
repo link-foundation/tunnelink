@@ -1,10 +1,12 @@
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import net from 'node:net';
+import http from 'node:http';
+import https from 'node:https';
 import ssh from 'ssh2';
 import { normalize, serve, reverse } from '../src/tunnelink.js';
 import { dial, take } from '../src/transport.js';
@@ -137,6 +139,111 @@ async function container(key, cert) {
     await proc.closed;
   }
 }
+async function publish(c) {
+  const app = http.createServer((req, res) => {
+    res.writeHead(201, { 'content-type': 'application/json' });
+    res.end(
+      JSON.stringify({ url: req.url, headers: req.headers, method: req.method })
+    );
+  });
+  app.on('upgrade', (req, socket, head) => {
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n'
+    );
+    socket.write(head);
+    socket.pipe(socket);
+  });
+  app.listen(0, host);
+  await once(app, 'listening');
+  const handles = [];
+  const hostname = 'app.example.org';
+  const listen = `https://reader:access@${host}:${await port()}`;
+  const edge = normalize({
+    hostname,
+    listen,
+    key: dir('key.pem'),
+    cert: dir('cert.pem'),
+    target: c.reverse.replace('tcp:', 'http:'),
+  });
+  const trace = (msg) => {
+    if (process.env.TUNNELINK_DEBUG) {
+      console.error(msg);
+    }
+  };
+  const call = (name, auth) =>
+    new Promise((resolve, reject) => {
+      const req = https.request(
+        {
+          host,
+          port: endpoint(listen).port,
+          method: 'POST',
+          path: '/path?q=1',
+          auth,
+          ca: readFileSync(edge.cert),
+          servername: 'localhost',
+          agent: false,
+          headers: {
+            host: name,
+            'x-forwarded-for': '192.0.2.1',
+            forwarded: 'invalid',
+          },
+        },
+        (res) => {
+          trace(res.statusCode);
+          let body = '';
+          res.on('data', (data) => {
+            body += data;
+          });
+          res.on('end', () => resolve({ status: res.statusCode, body }));
+        }
+      );
+      req.on('error', reject);
+      req.end();
+    });
+  try {
+    handles.push(await serve({ ...c, target: undefined, via: [] }));
+    handles.push(await serve(edge));
+    const auth = 'reader:access';
+    assert.equal((await call(hostname, auth)).status, 502);
+    handles.push(
+      await reverse({ ...c, target: `tcp://${host}:${app.address().port}` })
+    );
+    assert.equal((await call('unknown.invalid', auth)).status, 421);
+    assert.equal((await call(hostname)).status, 401);
+    assert.equal((await call(hostname, 'reader:wrong')).status, 401);
+    const response = await call(hostname, auth);
+    assert.equal(response.status, 201);
+    const { url, method, headers } = JSON.parse(response.body);
+    assert.equal(url, '/path?q=1');
+    assert.equal(method, 'POST');
+    assert.equal(headers.authorization, undefined);
+    assert.equal(headers.forwarded, undefined);
+    assert.equal(headers['x-forwarded-for'], host);
+    assert.equal(headers['x-forwarded-host'], hostname);
+    assert.equal(headers['x-forwarded-proto'], 'https');
+    const socket = await dial([], endpoint(listen), { ...edge, ca: edge.cert });
+    try {
+      socket.write(
+        `GET / HTTP/1.1\r\nHost: ${hostname}\r\nAuthorization: Basic ${Buffer.from(auth).toString('base64')}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\nhello`
+      );
+      socket.setTimeout(4000, () => socket.destroy());
+      const result =
+        'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\nhello';
+      assert.equal((await take(socket, result.length)).toString(), result);
+    } finally {
+      socket.destroy();
+    }
+    console.log(
+      'Verified HTTPS access control and WebSocket upgrade through reverse SSH'
+    );
+  } finally {
+    for (const handle of handles.reverse()) {
+      handle.close();
+      await handle.closed;
+    }
+    app.close();
+  }
+}
 async function secureShell() {
   const keys = ssh.utils.generateKeyPairSync('ed25519');
   const pin = createHash('sha256')
@@ -158,13 +265,29 @@ async function secureShell() {
     via: [listen],
     reverse: remote,
   });
-  const gateway = await serve({ ...c, via: [] });
+  await publish({ ...c, reverse: `tcp://${host}:${await port()}` });
+  let gateway = await serve({ ...c, via: [] });
   try {
     await send(c, [listen]);
     await assert.rejects(send(c, [`${listen}bad`]));
-    const handle = await reverse(c);
+    const handle = await reverse({ ...c, interval: 100 });
     try {
       await send(c, [], remote);
+      gateway.close();
+      await delay(200);
+      gateway = await serve({ ...c, via: [] });
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await send(c, [], remote);
+          break;
+        } catch (error) {
+          if (attempt === 30) {
+            throw error;
+          }
+          await delay(100);
+        }
+      }
+      console.log('Verified reverse relay recovery');
     } finally {
       handle.close();
       await handle.closed;

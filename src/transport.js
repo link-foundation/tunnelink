@@ -23,11 +23,21 @@ export async function take(stream, n) {
   if (!n) {
     return Buffer.alloc(0);
   }
+  const chunks = [];
+  let remaining = n;
   for (;;) {
-    const data = stream.read(n);
+    // Consume a short fragment before rearming readable. Waiting for all n
+    // bytes while a fragment is buffered can starve the next network read.
+    const data = stream.read(
+      Math.min(stream.readableLength || remaining, remaining)
+    );
     if (data) {
-      requireValue(data.length === n, 'Incomplete handshake');
-      return data;
+      remaining -= data.length;
+      chunks.push(data);
+      if (!remaining) {
+        return chunks.length === 1 ? data : Buffer.concat(chunks, n);
+      }
+      continue;
     }
     requireValue(
       !stream.destroyed && !stream.readableEnded,
@@ -85,9 +95,23 @@ async function decodeHost(stream, kind, vless) {
     .toString();
 }
 async function socks(stream, hop, to) {
-  requireValue(!hop.user, 'Native SOCKS supports no-auth only');
-  stream.write(bytes(5, 1, 0));
-  requireValue(equal(await take(stream, 2), bytes(5, 0)));
+  const method = hop.user ? 2 : 0;
+  stream.write(bytes(5, 1, method));
+  requireValue(equal(await take(stream, 2), bytes(5, method)));
+  if (method === 2) {
+    const user = Buffer.from(hop.user);
+    const password = Buffer.from(hop.password);
+    requireValue(
+      user.length <= 255 && password.length && password.length <= 255
+    );
+    stream.write(
+      join(bytes(1, user.length), user, bytes(password.length), password)
+    );
+    requireValue(
+      equal(await take(stream, 2), bytes(1, 0)),
+      'SOCKS authentication failed'
+    );
+  }
   stream.write(join(bytes(5, 1, 0), encodeHost(to.host, false), word(to.port)));
   const response = await take(stream, 4);
   requireValue(response[0] === 5 && response[1] === 0);
@@ -127,12 +151,29 @@ async function vless(stream, hop, to) {
   requireValue(response[0] === 0);
   await take(stream, response[1]);
 }
+async function socksGreeting(stream, user, password) {
+  const hello = await take(stream, 2);
+  const method = user ? 2 : 0;
+  requireValue(
+    hello[0] === 5 && (await take(stream, hello[1])).includes(method)
+  );
+  stream.write(bytes(5, method));
+  if (method === 2) {
+    const auth = await take(stream, 2);
+    requireValue(auth[0] === 1);
+    const name = await take(stream, auth[1]);
+    const secret = await take(stream, (await take(stream, 1))[0]);
+    requireValue(
+      equal(name, Buffer.from(user)) && equal(secret, Buffer.from(password)),
+      'SOCKS authentication failed'
+    );
+    stream.write(bytes(1, 0));
+  }
+}
 export async function incoming(stream, listener) {
   const { type, user, password } = listener;
   if (type === 'socks5') {
-    const hello = await take(stream, 2);
-    requireValue(hello[0] === 5 && (await take(stream, hello[1])).includes(0));
-    stream.write(bytes(5, 0));
+    await socksGreeting(stream, user, password);
     const request = await take(stream, 4);
     requireValue(request[0] === 5 && request[1] === 1);
     const host = await decodeHost(stream, request[3], false);

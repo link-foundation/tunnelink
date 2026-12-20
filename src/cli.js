@@ -24,18 +24,20 @@ const help = {
   start:
     'tunnelink <command> [--config FILE] [--listen URI] [--target URI] [--via URI,URI] [--probe HTTPS_URL]. Reads .lenv by default. Run docs WORD to search.',
   serve:
-    'serve starts a native listener. TCP and UDP forward to target. TLS uses cert and key. HTTPS and HTTP accept CONNECT. SOCKS5, SSH and VLESS accept only configured destinations.',
+    'serve starts a native listener. TCP and UDP forward to target. TLS uses cert and key. HTTPS and HTTP accept CONNECT. SOCKS5, SSH and VLESS accept only configured destinations. SOCKS5 username and password are optional and require a protected network.',
+  hostname:
+    'serve --hostname app.example.org --listen http://127.0.0.1:8080 --target http://127.0.0.1:3000 publishes one HTTP origin, including WebSocket upgrades. Use HTTPS with cert and key for Basic authentication. Point target at a loopback reverse SSH bind for a remote app. export ngrok writes v3 HTTPS endpoints with allow and deny policy.',
   via: 'Repeat --via for parallel paths. Separate nested hops with commas. A .lenv via link lists hops in order. A successful end-to-end probe enables each path. Failed paths are penalized.',
   firewall:
     'Firewall allow and deny are source CIDR lists. Deny wins. Default loopback only. destinations are explicit TCP URLs for proxy requests. Add a ca to TLS listeners for mutual authentication.',
-  ssh: 'ssh://user@host:22?pin=SHA256%3A... requires a verified host fingerprint and --identity FILE or a private configuration password. reverse uses --reverse tcp://host:port on the SSH server.',
+  ssh: 'ssh://user@host:22?pin=SHA256%3A... requires a verified host fingerprint and --identity FILE or a private configuration password. reverse uses --reverse tcp://host:port on the SSH server. Established reverse bindings retry after interval milliseconds on disconnect.',
   vpn: 'run --engine sing-box starts full TUN. run --engine xray starts SOCKS. Supply --probe https://host:443. VLESS links accept security, sni, pbk, sid, fp, flow, type and path. REALITY requires an engine.',
   routing:
     'direct CIDRs and domains bypass the VPN. Bundled groups include geoip:private, geoip:ru and geosite:category-ru. DNS goes through the pool. ipv6 defaults to false.',
   test: 'test probes each configured path. diagnose checks interfaces, resolver, routing, service, privileges and ports. --engine sing-box or xray tests via ephemeral loopback proxies.',
   dns: 'diagnose --dnsCheck NAME --dnsExpected IP checks a controlled DNS record. Default is the system resolver. Supply --dnsResolver udp://IP:PORT to test a specific resolver.',
   export:
-    'export TOOL --output FILE writes private lenv, yaml, json, xml, nginx, traefik, iptables, ssh, docker, sing-box or xray. Console output is always redacted. migrate --output FILE saves private .lenv.',
+    'export TOOL --output FILE writes private lenv, yaml, json, xml, nginx, traefik, iptables, ssh, docker, ngrok, sing-box or xray. Console output is always redacted. migrate --output FILE saves private .lenv.',
   install:
     'install --apply installs systemd boot persistence and restart on Linux. Without --apply prints the unit. container --apply runs an image behind a mutually authenticated TLS gateway.',
   tui: 'tui opens an interactive terminal menu. --explain displays offline docs. --config accepts .lenv, JSON, YAML and a file containing a VLESS link.',

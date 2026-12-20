@@ -1,8 +1,10 @@
+import { ingress } from './ingress.js';
 import { nativeForward } from './forward.js';
 import net from 'node:net';
 import tls from 'node:tls';
 import dgram from 'node:dgram';
 import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { readFileSync } from 'node:fs';
 import { address, allowed, endpoint, requireValue } from './config.js';
 import { credentials, dial, incoming, login, take } from './transport.js';
@@ -320,26 +322,21 @@ async function sshGateway(c, pool, sockets) {
   );
   return server;
 }
-export async function serve(c, { adapters } = {}) {
-  if (adapters) {
-    requireValue(!c.engine && adapters instanceof Map);
-    c = { ...c, adapters };
-  }
-  if (c.engine === 'rust') {
-    return nativeForward(c);
-  }
-  requireValue(!c.engine, 'Use run for VPN engines');
-  const listener = endpoint(c.listen);
-  if (listener.type === 'udp') {
-    return udpGateway(c, listener);
-  }
+function validateListener(c, listener) {
   requireValue(
     ['tcp', 'tls', 'http', 'https', 'socks5', 'ssh', 'vless'].includes(
       listener.type
     ),
     'Unknown listener'
   );
-  requireValue(c.target || c.probe, 'Need a target or probe');
+  const relay = listener.type === 'ssh' && c.reverse;
+  if (relay) {
+    requireValue(
+      endpoint(c.reverse).type === 'tcp',
+      'SSH reverse needs a TCP bind'
+    );
+  }
+  requireValue(relay || c.target || c.probe, 'Need a target or probe');
   if (['tcp', 'tls'].includes(listener.type)) {
     requireValue(c.target);
   }
@@ -349,10 +346,32 @@ export async function serve(c, { adapters } = {}) {
       'Unsupported target'
     );
   }
-  requireValue(
-    listener.type !== 'socks5' || (!listener.user && !listener.password),
-    'Native SOCKS supports no-auth only'
-  );
+  if (listener.type === 'socks5' && listener.user) {
+    requireValue(
+      listener.password &&
+        Buffer.byteLength(listener.user) <= 255 &&
+        Buffer.byteLength(listener.password) <= 255,
+      'SOCKS requires username and password of 1 to 255 bytes'
+    );
+  }
+}
+export async function serve(c, { adapters } = {}) {
+  if (adapters) {
+    requireValue(!c.engine && adapters instanceof Map);
+    c = { ...c, adapters };
+  }
+  if (c.hostname) {
+    return ingress(c, endpoint(c.listen));
+  }
+  if (c.engine === 'rust') {
+    return nativeForward(c);
+  }
+  requireValue(!c.engine, 'Use run for VPN engines');
+  const listener = endpoint(c.listen);
+  if (listener.type === 'udp') {
+    return udpGateway(c, listener);
+  }
+  validateListener(c, listener);
   const pool = new Pool(c);
   const sockets = new Set();
   const accept = (socket) => {
@@ -368,9 +387,12 @@ export async function serve(c, { adapters } = {}) {
   const server = await createListener(c, listener, pool, accept, sockets);
   server.listen(listener.port, listener.host);
   await once(server, 'listening');
-  pool.refresh();
+  let timer;
+  if (c.target || c.probe) {
+    pool.refresh();
+    timer = globalThis.setInterval(() => pool.refresh(), c.interval);
+  }
   let closed = false;
-  const timer = globalThis.setInterval(() => pool.refresh(), c.interval);
   return {
     pool,
     close() {
@@ -404,11 +426,19 @@ function createListener(c, listener, pool, accept, sockets) {
   }
   return net.createServer(accept);
 }
-export async function reverse(c) {
+async function bindReverse(c) {
+  requireValue(
+    c.via.length === 1 && c.via[0].length === 1 && !c.engine && !c.hostname,
+    'Reverse requires one SSH relay'
+  );
   const hop = endpoint(c.via[0][0]);
   const remote = endpoint(c.reverse);
   const target = endpoint(c.target);
-  requireValue(hop.type === 'ssh' && remote.type === 'tcp');
+  requireValue(
+    hop.type === 'ssh' &&
+      remote.type === 'tcp' &&
+      ['tcp', 'tls', 'http', 'https'].includes(target.type)
+  );
   const socket = net.connect(hop.port, hop.host);
   socket.on('error', () => socket.destroy());
   const client = await login(socket, hop, c).catch((error) => {
@@ -416,7 +446,7 @@ export async function reverse(c) {
     throw error;
   });
   client.on('tcp connection', (info, accept, reject) => {
-    if (!allowed(c, info.srcIP)) {
+    if (!net.isIP(info.srcIP) || !allowed(c, info.srcIP)) {
       reject();
       return;
     }
@@ -430,5 +460,40 @@ export async function reverse(c) {
     client.end();
     throw error;
   });
-  return { close: () => client.end(), closed: once(client, 'close') };
+  return {
+    close: () => client.end(),
+    closed: new Promise((resolve) => client.once('close', resolve)),
+  };
+}
+
+// Keep established bindings alive across relay restarts with a bounded retry rate.
+export async function reverse(c) {
+  let binding = await bindReverse(c);
+  const controller = new AbortController();
+  const { signal } = controller;
+  async function maintain() {
+    while (!signal.aborted) {
+      await binding.closed;
+      if (signal.aborted) {
+        break;
+      }
+      try {
+        await delay(c.interval, undefined, { signal });
+        binding = await bindReverse(c);
+      } catch {
+        continue;
+      }
+      if (signal.aborted) {
+        binding.close();
+      }
+    }
+    await binding.closed;
+  }
+  return {
+    closed: maintain(),
+    close() {
+      controller.abort();
+      binding.close();
+    },
+  };
 }

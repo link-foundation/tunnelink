@@ -21,12 +21,15 @@ const commands = [
   'tui',
   'run',
 ];
+const behaviors = ['ingress', 'ngrok', 'reconnect', 'socksAuth', 'fragments'];
 const native = ['tcp', 'udp', 'cidr', 'refusal', 'shutdown'];
 const files = [
   'bin/tunnelink.js',
   'src/config.js',
   'src/tunnelink.js',
   'src/gateway.js',
+  'src/ingress.js',
+  'src/index.d.ts',
   'src/transport.js',
   'src/forward.js',
   'src/cli.js',
@@ -54,6 +57,7 @@ function readiness() {
   const keys = [
     ...commands.map((k) => `cli.${k}`),
     ...Object.keys(api).map((k) => `api.${k}`),
+    ...behaviors.map((k) => `behavior.${k}`),
     ...native.map((k) => `native.${k}`),
   ];
   assert.deepEqual(Object.keys(inventory).sort(), keys.sort());

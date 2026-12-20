@@ -178,5 +178,35 @@
     "status": "complete",
     "evidence": "experiments/forward-check.mjs",
     "assertion": "handle.close()"
+  },
+  "behavior.ingress": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/secure-transport.mjs",
+    "assertion": "Verified HTTPS access control"
+  },
+  "behavior.ngrok": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "exports ngrok v3"
+  },
+  "behavior.reconnect": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/secure-transport.mjs",
+    "assertion": "Verified reverse relay recovery"
+  },
+  "behavior.socksAuth": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "requires configured SOCKS credentials"
+  },
+  "behavior.fragments": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "consumes fragmented handshakes"
   }
 }

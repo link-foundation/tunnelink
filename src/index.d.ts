@@ -23,6 +23,7 @@ export declare const delay: (ms: number) => Promise<void>;
 
 export interface Config {
   listen: string;
+  hostname?: string;
   target?: string;
   probe?: string;
   via: string[][];

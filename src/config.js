@@ -14,6 +14,7 @@ export const lists = [
 ];
 export const fields = [
   'listen',
+  'hostname',
   'target',
   'probe',
   'reverse',
@@ -70,6 +71,10 @@ export function endpoint(value) {
     'Invalid host'
   );
   const port = bounded(url.port || defaults[type]);
+  requireValue(
+    !url.password || url.username,
+    'Supply a username with the password'
+  );
   const options = Object.fromEntries(url.searchParams);
   return {
     type,
@@ -267,6 +272,14 @@ export function normalize(data = {}) {
     !c.engine || ['sing-box', 'xray', 'rust'].includes(c.engine),
     'Unknown engine'
   );
+  if (c.hostname !== undefined) {
+    requireValue(
+      typeof c.hostname === 'string' &&
+        /^[a-z0-9][a-z0-9.-]*$/i.test(c.hostname),
+      'Use a hostname without a port'
+    );
+    c.hostname = c.hostname.toLowerCase();
+  }
   requireValue(c.allow.length, 'Allowlist cannot be empty');
   c.timeout = bounded(c.timeout, 120000);
   c.interval = bounded(c.interval, 3600000);

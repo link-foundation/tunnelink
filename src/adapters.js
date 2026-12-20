@@ -16,6 +16,45 @@ function safe(path) {
   requireValue(/^[\w./-]+$/.test(path) && path, 'Unsafe path');
   return path;
 }
+function ngrok(c, l, t) {
+  requireValue(
+    c.hostname &&
+      l.type === 'https' &&
+      !l.user &&
+      !c.key &&
+      !c.cert &&
+      !c.ca &&
+      !c.via.length &&
+      !c.reverse &&
+      ['http', 'https'].includes(t.type) &&
+      !t.user &&
+      t.path === '/',
+    'ngrok needs hostname, HTTPS and a fixed web origin without local authentication or certificates'
+  );
+  return stringify({
+    version: 3,
+    agent: { web_addr: false },
+    endpoints: [
+      {
+        name: 'tunnelink',
+        url: `https://${c.hostname}`,
+        upstream: { url: `${t.type}://${authority(t)}` },
+        traffic_policy: {
+          on_http_request: [
+            {
+              actions: [
+                {
+                  type: 'restrict-ips',
+                  config: { enforce: true, allow: c.allow, deny: c.deny },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+}
 function nginx(c, l, t) {
   const tls = ['https', 'tls'].includes(l.type);
   const lines = [
@@ -144,12 +183,13 @@ function xml(c) {
   return `<tunnelink>\n${values.join('\n')}\n</tunnelink>\n`;
 }
 export function render(c, tool = 'lenv', { privateData = false } = {}) {
-  if (!privateData || tool === 'lenv') {
+  if (tool === 'lenv') {
     return serialize(c, { privateData });
   }
   const l = endpoint(c.listen);
   const t = c.target ? endpoint(c.target) : null;
   const adapters = new Map([
+    ['ngrok', ngrok],
     ['nginx', nginx],
     ['traefik', traefik],
     ['ssh', ssh],
@@ -157,6 +197,18 @@ export function render(c, tool = 'lenv', { privateData = false } = {}) {
     ['xml', xml],
     ['yaml', stringifyConfig],
   ]);
+  if (!privateData) {
+    requireValue(
+      adapters.has(tool) ||
+        ['xray', 'sing-box', 'json', 'docker'].includes(tool),
+      'Unknown adapter'
+    );
+    return serialize(c);
+  }
+  requireValue(
+    !c.hostname || !['nginx', 'traefik', 'ssh'].includes(tool),
+    'Stream adapters cannot enforce hostname routing'
+  );
   if (adapters.has(tool)) {
     return adapters.get(tool)(c, l, t);
   }
