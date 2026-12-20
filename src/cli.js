@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import {
+  endpoint,
   fields,
   lists,
   normalize,
@@ -36,7 +37,7 @@ const help = {
     'inspect starts a web listener and stores up to 16 accepted requests of up to 64 KiB each in memory. Treat paths, queries and bodies as secrets. Use list, replay ID, clear or quit. Replay repeats side effects and omits cookies and authentication headers.',
   hostname:
     'serve --hostname app.example.org --listen http://127.0.0.1:8080 --target http://127.0.0.1:3000 publishes one HTTP origin, including WebSocket upgrades. Use HTTPS with cert and key for Basic authentication. Point target at a loopback reverse SSH bind for a remote app. export ngrok writes v3 HTTPS endpoints with allow and deny policy.',
-  site: 'Repeat --site HOST,ORIGIN to share a web listener. Each .lenv site row pairs a hostname with an HTTP(S) origin. serve --watch --config FILE reloads web routes and access rules. Use export caddy for automatic HTTPS or caddy-local for private certificates.',
+  site: 'Repeat --site HOST,ORIGIN to share a web listener. Each .lenv site row pairs a hostname with an HTTP(S) origin. serve --watch --config FILE reloads native routes and access rules except on SSH. Restart for listener or certificate changes. Use export caddy for automatic HTTPS or caddy-local for private certificates.',
   via: 'Repeat --via for parallel paths. Separate nested hops with commas. A .lenv via link lists hops in order. A successful end-to-end probe enables each path. Failed paths are penalized.',
   client:
     'Use --client SHA256,HOST or a client row for each permitted certificate. Include every authorized hostname for web routes, and only the fingerprint on other mutual TLS listeners. Requires cert, key and ca. Unlisted clients are refused.',
@@ -176,15 +177,18 @@ async function startContainer(c) {
     throw error;
   }
 }
-async function watchSites(c, { file, argv }) {
-  requireValue(c.hostname || c.site, 'Watch requires hostname routing');
+async function watchGateway(c, { file, argv }) {
+  requireValue(
+    !c.engine && !c.reverse && endpoint(c.listen).type !== 'ssh',
+    'Watch requires a native non-SSH listener'
+  );
   const handle = await serve(c);
   const update = () => {
     try {
       handle.reload(options(argv).c);
-      console.error('Reloaded web routes');
+      console.error('Reloaded routes');
     } catch {
-      console.error('Invalid web update. Keeping previous routes');
+      console.error('Invalid update. Keeping previous routes');
     }
   };
   watchFile(file, { interval: 1000 }, update);
@@ -238,7 +242,7 @@ function execute({ cmd, arg, output, apply, c, watch }) {
     case 'inspect':
       return inspectSites(c);
     case 'serve':
-      return watch ? watchSites(c, watch) : serve(c);
+      return watch ? watchGateway(c, watch) : serve(c);
     case 'reverse':
       return reverse(c);
     case 'run':

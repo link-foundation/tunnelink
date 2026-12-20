@@ -23,6 +23,7 @@ const commands = [
   'run',
 ];
 const behaviors = [
+  'gatewayReload',
   'relayPaths',
   'clientPolicy',
   'nestedVLESS',
@@ -69,6 +70,7 @@ const files = [
   'tests/fixtures/policy.tsv',
   'tests/tunnelink.test.js',
   'experiments/forward-check.mjs',
+  'experiments/reload-check.mjs',
   'experiments/cli-check.mjs',
   'experiments/secure-transport.mjs',
   'experiments/client-check.mjs',

@@ -103,7 +103,18 @@ async function reload() {
   } finally {
     handle.close();
   }
-  save(config);
+  await cliReload(config, updated);
+  const tcp = (url) =>
+    normalize({
+      listen: config.listen.replace('http:', 'tcp:'),
+      target: url.replace('http:', 'tcp:'),
+    });
+  await cliReload(tcp(site[0][1]), tcp(site[1][1]));
+  console.log('Verified shared port, per-site health, reload and rollback');
+  console.log('Verified TCP watcher switches a live target');
+}
+async function cliReload(initial, next) {
+  save(initial);
   const child = spawn(
     process.execPath,
     ['bin/tunnelink.js', 'serve', '--watch', '--config', file],
@@ -113,12 +124,11 @@ async function reload() {
   await live(child, async () => {
     if (!written) {
       assert.deepEqual(await request(first), [200, 'a']);
-      save(updated);
+      save(next);
       written = true;
     }
     assert.deepEqual(await request(first), [200, 'b']);
   });
-  console.log('Verified shared port, per-site health, reload and rollback');
 }
 async function autoTLS() {
   const c = normalize({

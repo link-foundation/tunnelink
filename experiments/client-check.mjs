@@ -82,6 +82,9 @@ export async function checkClients(dir, port, target) {
   try {
     await exchange(alice);
     await assert.rejects(exchange(bob));
+    gateway.reload({ ...base, listen, target, client: [[bob.fingerprint]] });
+    await assert.rejects(exchange(alice));
+    await exchange(bob);
   } finally {
     gateway.close();
   }

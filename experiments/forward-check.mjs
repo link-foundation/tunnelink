@@ -1,3 +1,4 @@
+import { checkReload } from './reload-check.mjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import net from 'node:net';
@@ -95,3 +96,6 @@ for (const kind of ['tcp', 'udp']) {
   }
 }
 console.log('TCP and UDP allow, deny, refusal and reply checks passed');
+if (!engine.engine) {
+  await checkReload();
+}

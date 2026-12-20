@@ -292,5 +292,11 @@
     "status": "complete",
     "evidence": "experiments/secure-transport.mjs",
     "assertion": "Verified nested reverse route tests and active relay path failover"
+  },
+  "behavior.gatewayReload": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/reload-check.mjs",
+    "assertion": "Verified TCP and UDP target reload"
   }
 }

@@ -183,12 +183,31 @@ async function forward(socket, c, listener, pool) {
 function datagram(host) {
   return dgram.createSocket(net.isIPv6(host) ? 'udp6' : 'udp4');
 }
-async function udpGateway(c, listener) {
+function updatedConfig(c, input) {
+  const next = normalize(input);
+  checkBindings(next);
+  requireValue(
+    !next.hostname &&
+      !next.site &&
+      !next.engine &&
+      !next.reverse &&
+      ['listen', 'ca', 'key', 'cert'].every((key) => next[key] === c[key]) &&
+      (!c.client || next.client),
+    'Restart to change the listener, TLS settings or remove client restrictions'
+  );
+  return c.adapters ? { ...next, adapters: c.adapters } : next;
+}
+function udpTarget(c) {
   const target = endpoint(c.target);
   requireValue(
     target.type === 'udp' && !c.via.length,
     'UDP requires a direct UDP target'
   );
+  return target;
+}
+async function udpGateway(c, listener) {
+  let target = udpTarget(c);
+  let closed = false;
   const server = datagram(listener.host);
   const peers = new Map();
   server.on('message', (data, peer) => {
@@ -202,18 +221,23 @@ async function udpGateway(c, listener) {
       }
       const socket = datagram(target.host);
       const close = () => {
-        clearTimeout(peers.get(key)?.timer);
+        if (peers.get(key)?.socket !== socket) {
+          return;
+        }
+        clearTimeout(peers.get(key).timer);
         peers.delete(key);
         socket.close();
       };
       peers.set(key, { socket, close, queue: [] });
       socket.once('error', close);
-      socket.on('message', (reply) =>
-        server.send(reply, peer.port, peer.address)
-      );
+      socket.on('message', (reply) => {
+        if (peers.get(key)?.socket === socket) {
+          server.send(reply, peer.port, peer.address);
+        }
+      });
       socket.connect(target.port, target.host, () => {
         const state = peers.get(key);
-        if (!state) {
+        if (state?.socket !== socket) {
           return;
         }
         state.ready = true;
@@ -234,11 +258,26 @@ async function udpGateway(c, listener) {
   });
   server.bind(listener.port, listener.host);
   await once(server, 'listening');
+  const reset = () => {
+    for (const peer of peers.values()) {
+      peer.close();
+    }
+  };
   return {
+    reload(input) {
+      requireValue(!closed);
+      const next = updatedConfig(c, input);
+      const dest = udpTarget(next);
+      reset();
+      c = next;
+      target = dest;
+    },
     close() {
-      for (const peer of peers.values()) {
-        peer.close();
+      if (closed) {
+        return;
       }
+      closed = true;
+      reset();
       server.close();
     },
   };
@@ -419,7 +458,7 @@ export async function serve(c, { adapters, inspect = false } = {}) {
     return udpGateway(c, listener);
   }
   validateListener(c, listener);
-  const pool = new Pool(c);
+  let pool = new Pool(c);
   const sockets = new Set();
   const accept = (socket) => {
     socket.on('error', () => socket.destroy());
@@ -435,22 +474,41 @@ export async function serve(c, { adapters, inspect = false } = {}) {
   server.listen(listener.port, listener.host);
   await once(server, 'listening');
   let timer;
-  if (c.target || c.probe) {
-    pool.refresh();
-    timer = globalThis.setInterval(() => pool.refresh(), c.interval);
-  }
+  const start = () => {
+    if (c.target || c.probe) {
+      pool.refresh();
+      timer = globalThis.setInterval(() => pool.refresh(), c.interval);
+    }
+  };
+  const reset = () => {
+    globalThis.clearInterval(timer);
+    for (const socket of sockets) {
+      socket.destroy();
+    }
+  };
+  start();
   let closed = false;
+  function reload(input) {
+    requireValue(!closed);
+    const next = updatedConfig(c, input);
+    validateListener(next, listener);
+    const replacement = new Pool(next);
+    reset();
+    c = next;
+    pool = replacement;
+    start();
+  }
   return {
-    pool,
+    get pool() {
+      return pool;
+    },
+    reload: listener.type === 'ssh' ? undefined : reload,
     close() {
       if (closed) {
         return;
       }
       closed = true;
-      globalThis.clearInterval(timer);
-      for (const socket of sockets) {
-        socket.destroy();
-      }
+      reset();
       server.close();
     },
   };
