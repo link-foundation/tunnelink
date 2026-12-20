@@ -309,6 +309,12 @@ function importRules(result, rules) {
     if ((rule.outbound ?? rule.outboundTag) !== 'direct') {
       continue;
     }
+    // Xray combines these conditions with AND. Separate Tunnelink lists
+    // would send traffic directly when only one condition matches.
+    requireValue(
+      !(rule.outboundTag && rule.ip && rule.domain),
+      'Cannot preserve a combined Xray IP and domain rule'
+    );
     const supported = new Set([
       'type',
       'outbound',

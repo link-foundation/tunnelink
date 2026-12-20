@@ -48,7 +48,7 @@ const help = {
   wireguard:
     'For sing-box, use one wireguard://IP:PORT hop per via row. URL-encode the address, privateKey, publicKey and allowedIPs query values. Optional psk and keepalive. Keep keys in a private file.',
   routing:
-    'direct CIDRs and domains bypass the VPN. Bundled groups include geoip:private, geoip:ru and geosite:category-ru. DNS goes through the pool. ipv6 defaults to false.',
+    'direct CIDRs and domains independently bypass the VPN. Migration rejects Xray direct rules requiring both IP and domain matches. Bundled groups include geoip:private, geoip:ru and geosite:category-ru. DNS goes through the pool. ipv6 defaults to false.',
   test: 'test probes each configured path. diagnose checks interfaces, resolver, routing, service, privileges and ports. --engine sing-box or xray tests via ephemeral loopback proxies.',
   dns: 'diagnose --dnsCheck NAME --dnsExpected IP checks a controlled DNS record. A failed check exits nonzero and rolls back a new service installation. Default is the system resolver. Supply --dnsResolver udp://IP:PORT to test a specific resolver.',
   export:

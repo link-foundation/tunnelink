@@ -602,6 +602,20 @@ site: REDACTED REDACTED
 });
 
 describe('VPN policy migration', () => {
+  it('refuses to widen a combined Xray IP and domain exception', () => {
+    const data = JSON.parse(
+      render(normalize({ via: [link] }), 'xray', privateData)
+    );
+    const rule = { type: 'field', outboundTag: 'direct' };
+    const ip = ['127.0.0.1/32'];
+    const domain = ['full:fixture.invalid'];
+    data.routing.rules.unshift({ ...rule, ip, domain });
+    assert.throws(() => readConfig(JSON.stringify(data)), /IP and domain/);
+    data.routing.rules.splice(0, 1, { ...rule, ip }, { ...rule, domain });
+    const restored = readConfig(JSON.stringify(data));
+    assert.deepEqual(restored.direct, ip);
+    assert.deepEqual(restored.domains, domain);
+  });
   it('preserves WireGuard client paths and rejects incompatible peer settings', () => {
     const key = Buffer.alloc(32, 7).toString('base64');
     const peer = `wireguard://192.0.2.1:51820?address=10.77.0.2%2F32&privateKey=${key}&publicKey=${key}&allowedIPs=0.0.0.0%2F0&keepalive=20`;
