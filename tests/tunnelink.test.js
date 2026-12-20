@@ -18,7 +18,7 @@ import {
 import { endpoint } from '../src/config.js';
 import { options } from '../src/cli.js';
 import { dial, take } from '../src/transport.js';
-import { serviceUnit } from '../src/system.js';
+import { serviceUnit, startupPaths } from '../src/system.js';
 
 const local = '127.0.0.1';
 const privateData = { privateData: true };
@@ -268,6 +268,33 @@ describe('native listeners', () => {
   });
 });
 describe('health selection', () => {
+  it('cancels the slow engine probe at startup but retains its path for recovery', async () => {
+    const c = normalize({
+      via: [['http://slow.invalid'], ['http://healthy.invalid']],
+    });
+    let cancelled = false;
+    const pending = startupPaths(c, async (chain, config, signal) => {
+      if (chain === config.via[0]) {
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, 300);
+          signal?.addEventListener('abort', () => {
+            cancelled = true;
+            clearTimeout(timer);
+            resolve();
+          });
+        });
+        throw new Error('Unreachable');
+      }
+    });
+    assert.deepEqual(await pending, [c.via[1], c.via[0]]);
+    assert.equal(cancelled, true);
+    await assert.rejects(
+      startupPaths(c, async () => {
+        throw new Error('down');
+      }),
+      /All probes failed/
+    );
+  });
   it('promotes only proven paths before the slow batch finishes', async () => {
     const server = await echo();
     const target = `tcp://${local}:${server.address().port}`;

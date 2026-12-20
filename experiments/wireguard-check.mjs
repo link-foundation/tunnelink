@@ -5,6 +5,7 @@ import { createSocket } from 'node:dgram';
 import { setTimeout as delay } from 'node:timers/promises';
 import { URLSearchParams } from 'node:url';
 import assert from 'node:assert/strict';
+import { startupPaths } from '../src/system.js';
 import { normalize, render, testPaths, readConfig } from '../src/tunnelink.js';
 
 function pair() {
@@ -95,6 +96,11 @@ try {
   assert.equal(result.ok, true);
   assert.ok(requests > 0);
   console.log('Verified HTTP through two userspace WireGuard peers');
+  params.set('publicKey', pair().publicKey);
+  const stale = [`wireguard://${local}:${udp}?${params}`];
+  const ordered = await startupPaths({ ...c, via: [stale, c.via[0]] });
+  assert.ok(ordered[0] === c.via[0] && ordered[1] === stale);
+  console.log('Verified engine startup with an unresponsive first peer');
 } finally {
   relay.kill();
   await closed;

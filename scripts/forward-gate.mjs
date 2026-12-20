@@ -31,6 +31,7 @@ const behaviors = [
   'streamRefusal',
   'ruleFiles',
   'wireguard',
+  'engineStartup',
 ];
 const native = ['tcp', 'udp', 'cidr', 'refusal', 'shutdown'];
 const files = [

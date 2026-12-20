@@ -232,5 +232,11 @@
     "status": "complete",
     "evidence": "experiments/wireguard-check.mjs",
     "assertion": "Verified HTTP through two userspace WireGuard peers"
+  },
+  "behavior.engineStartup": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "cancels the slow engine probe"
   }
 }

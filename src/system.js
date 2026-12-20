@@ -148,9 +148,10 @@ function engineArgs(engine, test) {
     ? [test ? 'check' : 'run', '-c', 'stdin']
     : ['run', ...(test ? ['-test'] : []), '-config', 'stdin:'];
 }
-async function toolProbe(chain, c) {
+async function toolProbe(chain, c, signal) {
   const port = await portStatus('127.0.0.1', 0);
   requireValue(port);
+  signal?.throwIfAborted();
   const config = {
     ...c,
     via: [chain],
@@ -163,6 +164,7 @@ async function toolProbe(chain, c) {
       ? render(config, 'xray', { privateData: true })
       : JSON.stringify(singBox(config, { tun: false }));
   const proc = childProcess(c.engine, engineArgs(c.engine, false), json);
+  signal?.addEventListener('abort', proc.close, { once: true });
   try {
     for (let i = 0; i < 30; i++) {
       if (
@@ -176,6 +178,7 @@ async function toolProbe(chain, c) {
     }
     throw new Error('Listener unavailable');
   } finally {
+    signal?.removeEventListener('abort', proc.close);
     proc.close();
     await proc.closed;
   }
@@ -191,6 +194,27 @@ export function testPaths(c, { adapters } = {}) {
     ['xray', 'sing-box'].includes(c.engine) ? toolProbe : probe
   ).refresh();
 }
+export async function startupPaths(c, check = toolProbe) {
+  // The explicit test command waits for every observation. Startup only
+  // needs one proven path, with the others still available for recovery.
+  const controllers = c.via.map(() => new AbortController());
+  const attempts = c.via.map(async (chain, i) => {
+    await check(chain, c, controllers[i].signal);
+    return i;
+  });
+  let first;
+  try {
+    first = await Promise.any(attempts);
+  } catch {
+    requireValue(false, 'All probes failed');
+  } finally {
+    for (const controller of controllers) {
+      controller.abort();
+    }
+    await Promise.allSettled(attempts);
+  }
+  return [c.via[first], ...c.via.filter((_, i) => i !== first)];
+}
 export async function runEngine(c) {
   requireValue(
     c.probe &&
@@ -198,12 +222,7 @@ export async function runEngine(c) {
       ['sing-box', 'xray'].includes(c.engine),
     'Supply an HTTP health URL and engine'
   );
-  const results = await testPaths(c);
-  const ready = results.filter((item) => item.ok).sort((a, b) => a.ms - b.ms);
-  requireValue(ready.length, 'All probes failed');
-  const via = [...ready, ...results.filter((item) => !item.ok)].map(
-    (item) => c.via[item.index]
-  );
+  const via = await startupPaths(c);
   const input = render({ ...c, via }, c.engine, { privateData: true });
   requireValue(
     check(c.engine, engineArgs(c.engine, true), input) !== null,
