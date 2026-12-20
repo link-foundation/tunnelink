@@ -131,6 +131,7 @@ function xrayOptions(stream = {}) {
     sid: settings.shortId,
     type: stream.network,
     path: stream.wsSettings?.path,
+    host: stream.wsSettings?.host ?? stream.wsSettings?.headers?.Host,
   };
 }
 function singOptions({ tls = {}, transport = {} }) {
@@ -143,12 +144,11 @@ function singOptions({ tls = {}, transport = {} }) {
     sid: reality.short_id,
     type: transport.type,
     path: transport.path,
+    host: transport.headers?.Host ?? transport.headers?.host,
   };
 }
-function vlessLink(out) {
+function vlessLink(out, server = out, user = out) {
   const xray = out.protocol === 'vless';
-  const server = xray ? out.settings.vnext[0] : out;
-  const user = xray ? server.users[0] : out;
   const link = new URL(
     `vless://${user.id ?? user.uuid}@${address(server.address ?? server.server)}:${server.port ?? server.server_port}`
   );
@@ -161,22 +161,73 @@ function vlessLink(out) {
   }
   return link.href;
 }
-function importTool(data) {
-  const via = data.outbounds
-    .filter((o) => (o.type ?? o.protocol) === 'vless')
-    .map(vlessLink);
+function importPaths(outbounds) {
+  const links = new Map();
+  const candidates = [];
+  for (const out of outbounds) {
+    if (out.protocol === 'vless') {
+      for (const server of out.settings.vnext) {
+        for (const user of server.users) {
+          candidates.push({ link: vlessLink(out, server, user) });
+        }
+      }
+    } else if (out.type === 'vless') {
+      const candidate = {
+        tag: out.tag,
+        detour: out.detour,
+        link: vlessLink(out),
+      };
+      candidates.push(candidate);
+      if (out.tag) {
+        requireValue(!links.has(out.tag), 'Duplicate outbound tag');
+        links.set(out.tag, candidate);
+      }
+    }
+  }
+  const parents = new Set(candidates.map((o) => o.detour).filter(Boolean));
+  const visited = new Set();
+  const via = [];
+  for (const leaf of candidates.filter((o) => !parents.has(o.tag))) {
+    const chain = [];
+    const seen = new Set();
+    let current = leaf;
+    for (;;) {
+      requireValue(!seen.has(current), 'Cyclic VLESS detour');
+      seen.add(current);
+      visited.add(current);
+      chain.push(current.link);
+      if (!current.detour) {
+        break;
+      }
+      current = links.get(current.detour);
+      requireValue(current, 'Missing or unsupported VLESS detour');
+    }
+    via.push(chain.reverse());
+  }
+  requireValue(visited.size === candidates.length, 'Cyclic VLESS detour');
   requireValue(via.length, 'No VLESS outbound');
+  return via;
+}
+
+function importDNS(server) {
+  const value = typeof server === 'string' ? server : server.address;
+  if (value) {
+    return isIP(value) ? `udp://${address(value)}:${server.port ?? 53}` : value;
+  }
+  const port =
+    server.server_port ?? { tls: 853, https: 443 }[server.type] ?? 53;
+  return `${server.type}://${address(server.server)}:${port}${server.path ?? ''}`;
+}
+function importTool(data) {
+  const via = importPaths(data.outbounds);
   const dns = data.dns?.servers?.[0];
   const result = { via, direct: [], domains: [] };
   if (dns) {
-    result.dns =
-      typeof dns === 'string'
-        ? dns
-        : (dns.address ??
-          `${dns.type}://${address(dns.server)}:${dns.server_port ?? 53}`);
-    if (isIP(result.dns)) {
-      result.dns = `udp://${address(result.dns)}:53`;
-    }
+    result.dns = importDNS(dns);
+  }
+  const tun = data.inbounds?.find((i) => i.type === 'tun');
+  if (tun) {
+    result.ipv6 = [tun.address ?? []].flat().some((v) => v.includes(':'));
   }
   const rules = data.route?.rules ?? data.routing?.rules ?? [];
   importRules(result, rules);
@@ -184,6 +235,15 @@ function importTool(data) {
   return result;
 }
 function importSets(sets, rules, result) {
+  const tags = new Set(sets.map((entry) => entry.tag));
+  for (const rule of rules) {
+    if (rule.outbound === 'direct' && rule.rule_set) {
+      requireValue(
+        [rule.rule_set].flat().every((tag) => tags.has(tag)),
+        'Missing direct rule set'
+      );
+    }
+  }
   for (const entry of sets) {
     if (
       rules.some(
@@ -208,6 +268,24 @@ function importRules(result, rules) {
     if ((rule.outbound ?? rule.outboundTag) !== 'direct') {
       continue;
     }
+    const supported = new Set([
+      'type',
+      'outbound',
+      'outboundTag',
+      'action',
+      'rule_set',
+      'ip_cidr',
+      'ip',
+      'domain_suffix',
+      'domain',
+      'geoip',
+      'geosite',
+    ]);
+    requireValue(
+      Object.keys(rule).every((key) => supported.has(key)) &&
+        (!rule.action || rule.action === 'route'),
+      'Unsupported direct route constraints'
+    );
     for (const [key, target] of [
       ['ip_cidr', 'direct'],
       ['ip', 'direct'],

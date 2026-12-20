@@ -94,7 +94,13 @@ function outbound(value, tag, detour) {
       flow: o.flow,
       tls: security(h),
       transport:
-        o.type === 'ws' ? { type: 'ws', path: o.path ?? '/' } : undefined,
+        o.type === 'ws'
+          ? {
+              type: 'ws',
+              path: o.path ?? '/',
+              headers: o.host ? { Host: o.host } : undefined,
+            }
+          : undefined,
     };
   }
   if (h.type === 'https') {
@@ -130,6 +136,7 @@ function resolver(c) {
     type: dns.type,
     server: dns.host,
     server_port: dns.port,
+    path: dns.type === 'https' && dns.path !== '/' ? dns.path : undefined,
     tag: 'remote',
     detour: 'pool',
   };
@@ -207,10 +214,16 @@ function xrayPath(chain, i) {
       shortId: tls.reality.short_id,
     };
   } else if (tls) {
-    streamSettings.tlsSettings = { serverName: tls.server_name };
+    streamSettings.tlsSettings = {
+      serverName: tls.server_name,
+      fingerprint: tls.utls?.fingerprint,
+    };
   }
   if (h.options.type === 'ws') {
-    streamSettings.wsSettings = { path: h.options.path ?? '/' };
+    streamSettings.wsSettings = {
+      path: h.options.path ?? '/',
+      host: h.options.host,
+    };
   }
   return {
     tag: `path-${i}`,
@@ -261,7 +274,7 @@ export function xray(c) {
     outbounds: [...paths, { protocol: 'freedom', tag: 'direct' }],
     dns: {
       servers: [
-        `${server.type}://${address(server.server)}:${server.server_port}`,
+        `${server.type}://${address(server.server)}:${server.server_port}${server.path ?? ''}`,
       ],
     },
     observatory: {

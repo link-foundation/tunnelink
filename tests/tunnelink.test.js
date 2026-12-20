@@ -346,3 +346,58 @@ describe('web publishing', () => {
     await assert.rejects(serve({ ...c, via: [['ssh://example.org:22']] }));
   });
 });
+
+describe('VPN policy migration', () => {
+  it('keeps ordered detours, IPv6, DNS paths and WebSocket host headers', () => {
+    const ws = `${
+      link.split('?')[0]
+    }?security=tls&type=ws&host=edge.invalid&path=%2Fstream&fp=firefox`;
+    const c = normalize({
+      via: [[ws, link], [link]],
+      ipv6: true,
+      dns: 'https://192.0.2.1:8443/query',
+    });
+    const data = render(c, 'sing-box', privateData);
+    const migrated = normalize(readConfig(data));
+    assert.deepEqual(
+      migrated.via.map((chain) => chain.length),
+      [2, 1]
+    );
+    assert.equal(migrated.ipv6, true);
+    assert.equal(migrated.dns, c.dns);
+    const [first, second] = migrated.via[0].map(endpoint);
+    assert.equal(first.options.host, 'edge.invalid');
+    assert.equal(first.options.path, '/stream');
+    assert.equal(second.options.security, 'reality');
+    const x = JSON.parse(render({ ...c, via: [[ws]] }, 'xray', privateData));
+    assert.equal(x.outbounds[0].streamSettings.wsSettings.host, 'edge.invalid');
+    assert.equal(
+      x.outbounds[0].streamSettings.tlsSettings.fingerprint,
+      'firefox'
+    );
+    x.outbounds[0].settings.vnext[0].users.push({
+      id: '22222222-2222-3333-4444-555555555555',
+    });
+    x.dns.servers = [{ address: '192.0.2.2', port: 5353 }];
+    const restored = normalize(readConfig(JSON.stringify(x)));
+    assert.equal(restored.via.length, 2);
+    assert.equal(restored.dns, 'udp://192.0.2.2:5353');
+  });
+  it('refuses cyclic or missing detours and qualified direct exceptions', () => {
+    const data = JSON.parse(
+      render(normalize({ via: [link] }), 'sing-box', privateData)
+    );
+    const hop = data.outbounds[0];
+    for (const tag of ['bad', hop.tag]) {
+      hop.detour = tag;
+      assert.throws(() => readConfig(JSON.stringify(data)), /detour/);
+    }
+    delete hop.detour;
+    data.route.rules.push({
+      outbound: 'direct',
+      port: 80,
+      domain_suffix: ['example.org'],
+    });
+    assert.throws(() => readConfig(JSON.stringify(data)), /constraints/);
+  });
+});

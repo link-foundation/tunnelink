@@ -45,7 +45,10 @@ try {
     const c = normalize({
       engine,
       probe: `http://127.0.0.1:${origin.address().port}`,
-      via: [`vless://${uuid}@127.0.0.1:${port}?security=none`],
+      via: [
+        `vless://22222222-2222-3333-4444-555555555555@127.0.0.1:${port}?security=none`,
+        `vless://${uuid}@127.0.0.1:${port}?security=none`,
+      ],
       direct: ['geoip:private', 'geoip:ru'],
       domains: ['geosite:category-ru'],
     });
@@ -59,7 +62,8 @@ try {
         stdio: ['pipe', 'ignore', 'pipe'],
       }
     );
-    const [result] = await testPaths(c);
+    const [refused, result] = await testPaths(c);
+    assert.equal(refused.ok, false, engine);
     assert.equal(result.ok, true, engine);
     if (engine === 'sing-box') {
       await verifyRoutes(c, tun);
