@@ -139,7 +139,10 @@ async function toolProbe(chain, c) {
 }
 export function testPaths(c) {
   requireValue(c.target || c.probe, 'Supply a probe');
-  return new Pool(c, c.engine ? toolProbe : probe).refresh();
+  return new Pool(
+    c,
+    ['xray', 'sing-box'].includes(c.engine) ? toolProbe : probe
+  ).refresh();
 }
 export async function runEngine(c) {
   requireValue(c.probe, 'Supply an HTTP health URL');

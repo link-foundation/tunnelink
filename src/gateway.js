@@ -1,3 +1,4 @@
+import { nativeForward } from './forward.js';
 import net from 'node:net';
 import tls from 'node:tls';
 import dgram from 'node:dgram';
@@ -292,6 +293,9 @@ async function sshGateway(c, pool, sockets) {
   return server;
 }
 export async function serve(c) {
+  if (c.engine === 'rust') {
+    return nativeForward(c);
+  }
   const listener = endpoint(c.listen);
   if (listener.type === 'udp') {
     return udpGateway(c, listener);

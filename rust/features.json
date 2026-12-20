@@ -1,0 +1,182 @@
+{
+  "api.Pool": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "Pool"
+  },
+  "api.add": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "add"
+  },
+  "api.allowed": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "allowed"
+  },
+  "api.delay": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "delay"
+  },
+  "api.diagnose": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "diagnose"
+  },
+  "api.multiply": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "multiply"
+  },
+  "api.normalize": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "normalize"
+  },
+  "api.readConfig": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "readConfig"
+  },
+  "api.render": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "render"
+  },
+  "api.reverse": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "reverse"
+  },
+  "api.runEngine": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "runEngine"
+  },
+  "api.serialize": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "serialize"
+  },
+  "api.serve": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "serve"
+  },
+  "api.testPaths": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/index.js",
+    "assertion": "testPaths"
+  },
+  "cli.serve": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/cli.js",
+    "assertion": "serve"
+  },
+  "cli.test": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/cli.js",
+    "assertion": "test"
+  },
+  "cli.diagnose": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/cli.js",
+    "assertion": "diagnose"
+  },
+  "cli.export": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/cli.js",
+    "assertion": "export"
+  },
+  "cli.migrate": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/cli.js",
+    "assertion": "migrate"
+  },
+  "cli.install": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/cli.js",
+    "assertion": "install"
+  },
+  "cli.reverse": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/cli.js",
+    "assertion": "reverse"
+  },
+  "cli.container": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/cli.js",
+    "assertion": "container"
+  },
+  "cli.docs": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/cli.js",
+    "assertion": "docs"
+  },
+  "cli.tui": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/cli.js",
+    "assertion": "tui"
+  },
+  "cli.run": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "src/cli.js",
+    "assertion": "run"
+  },
+  "native.tcp": {
+    "owner": "rust-adapter",
+    "status": "complete",
+    "evidence": "experiments/forward-check.mjs",
+    "assertion": "tcp"
+  },
+  "native.udp": {
+    "owner": "rust-adapter",
+    "status": "complete",
+    "evidence": "experiments/forward-check.mjs",
+    "assertion": "udp"
+  },
+  "native.cidr": {
+    "owner": "rust-adapter",
+    "status": "complete",
+    "evidence": "experiments/forward-check.mjs",
+    "assertion": "127.0.0.1/32"
+  },
+  "native.refusal": {
+    "owner": "rust-adapter",
+    "status": "complete",
+    "evidence": "experiments/forward-check.mjs",
+    "assertion": "assert.throws"
+  },
+  "native.shutdown": {
+    "owner": "rust-adapter",
+    "status": "complete",
+    "evidence": "experiments/forward-check.mjs",
+    "assertion": "handle.close()"
+  }
+}
