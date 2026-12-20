@@ -66,6 +66,23 @@ try {
     const [refused, result] = await testPaths(c);
     assert.equal(refused.ok, false, engine);
     assert.equal(result.ok, true, engine);
+    const [bad, good] = c.via;
+    const nested = await testPaths({
+      ...c,
+      via: [
+        [...bad, ...good],
+        [...good, ...good],
+        [...good, ...bad],
+      ],
+    });
+    assert.deepEqual(
+      nested.map((p) => p.ok),
+      [false, true, false],
+      engine
+    );
+    console.log(
+      `Verified nested VLESS forwarding and rejection at either hop with ${engine}`
+    );
     if (engine === 'sing-box') {
       await verifyRoutes(c, tun);
     }

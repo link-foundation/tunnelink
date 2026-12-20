@@ -568,9 +568,52 @@ describe('VPN policy migration', () => {
     assert.equal(restored.via.length, 2);
     assert.equal(restored.dns, 'udp://192.0.2.2:5353');
   });
+  it('preserves nested Xray VLESS links and only balances complete paths', () => {
+    const next = link.replace('vpn.invalid', 'next.invalid');
+    const nested = normalize({ via: [[link, next, link], [link]] });
+    const data = JSON.parse(render(nested, 'xray', privateData));
+    assert.deepEqual(
+      data.outbounds.filter((o) => o.tag.startsWith('path-')).map((o) => o.tag),
+      ['path-0', 'path-1']
+    );
+    assert.equal(
+      data.outbounds[0].streamSettings.sockopt.dialerProxy,
+      'hop-0-1'
+    );
+    assert.deepEqual(
+      normalize(readConfig(JSON.stringify(data))).via.map((row) =>
+        row.map((h) => endpoint(h).host)
+      ),
+      [['vpn.invalid', 'next.invalid', 'vpn.invalid'], ['vpn.invalid']]
+    );
+    const middle = data.outbounds.find((o) => o.tag === 'hop-0-1');
+    const users = middle.settings.vnext[0].users;
+    users.push(users[0]);
+    assert.throws(() => readConfig(JSON.stringify(data)), /Ambiguous detour/);
+    users.pop();
+    data.outbounds[0].streamSettings.sockopt.dialerProxy = 'missing';
+    assert.throws(() => readConfig(JSON.stringify(data)), /detour/);
+    assert.throws(() =>
+      render(
+        { ...nested, listen: 'socks5://u:p@127.0.0.1:1080' },
+        'xray',
+        privateData
+      )
+    );
+  });
   it('refuses cyclic or missing detours and qualified direct exceptions', () => {
     const data = JSON.parse(
       render(normalize({ via: [link] }), 'sing-box', privateData)
+    );
+    assert.throws(
+      () =>
+        readConfig(
+          JSON.stringify({
+            ...data,
+            outbounds: [...data.outbounds, data.outbounds[0]],
+          })
+        ),
+      /Duplicate/
     );
     const hop = data.outbounds[0];
     for (const tag of ['bad', hop.tag]) {

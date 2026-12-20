@@ -165,32 +165,52 @@ function vlessLink(out, server = out, user = out) {
   }
   return link.href;
 }
+function xrayLinks(out) {
+  requireValue(!out.proxySettings, 'Unsupported Xray proxy settings');
+  const detour = out.streamSettings?.sockopt?.dialerProxy;
+  return out.settings.vnext.flatMap((server) =>
+    server.users.map((user) => ({
+      tag: out.tag,
+      detour,
+      link: vlessLink(out, server, user),
+    }))
+  );
+}
 function importPaths(outbounds, endpoints = []) {
+  const tags = [...outbounds, ...endpoints].map((o) => o.tag).filter(Boolean);
+  requireValue(new Set(tags).size === tags.length, 'Duplicate outbound tag');
   const links = new Map();
   const candidates = endpoints
     .filter((e) => e.type === 'wireguard')
     .map((e) => ({ tag: e.tag, link: wireGuardLink(e) }));
   for (const out of outbounds) {
     if (out.protocol === 'vless') {
-      for (const server of out.settings.vnext) {
-        for (const user of server.users) {
-          candidates.push({ link: vlessLink(out, server, user) });
-        }
-      }
+      candidates.push(...xrayLinks(out));
     } else if (out.type === 'vless') {
-      const candidate = {
+      candidates.push({
         tag: out.tag,
         detour: out.detour,
         link: vlessLink(out),
-      };
-      candidates.push(candidate);
-      if (out.tag) {
-        requireValue(!links.has(out.tag), 'Duplicate outbound tag');
-        links.set(out.tag, candidate);
-      }
+      });
     }
   }
   const parents = new Set(candidates.map((o) => o.detour).filter(Boolean));
+  requireValue(
+    !endpoints.some((o) => parents.has(o.tag)),
+    'Unsupported WireGuard detour'
+  );
+  for (const candidate of candidates) {
+    if (parents.has(candidate.tag)) {
+      requireValue(
+        !links.has(candidate.tag),
+        'Ambiguous detour through multiple servers or users'
+      );
+      links.set(candidate.tag, candidate);
+    }
+  }
+  return orderPaths(outbounds, candidates, parents, links);
+}
+function orderPaths(outbounds, candidates, parents, links) {
   const visited = new Set();
   const via = [];
   const leaves = candidates.filter((o) => !parents.has(o.tag));

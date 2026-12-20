@@ -208,15 +208,15 @@ export function singBox(c, { tun = true } = {}) {
     },
   };
 }
-function xrayPath(chain, i) {
-  requireValue(chain.length === 1, 'Xray export requires single-hop paths');
-  const h = endpoint(chain[0]);
+function xrayHop(value, tag, previous) {
+  const h = endpoint(value);
   requireValue(h.type === 'vless');
   const tls = security(h);
   const securityMode = h.options.security ?? 'tls';
   const streamSettings = {
     network: h.options.type ?? 'tcp',
     security: securityMode,
+    sockopt: previous ? { dialerProxy: previous } : undefined,
   };
   if (tls?.reality) {
     streamSettings.realitySettings = {
@@ -238,7 +238,7 @@ function xrayPath(chain, i) {
     };
   }
   return {
-    tag: `path-${i}`,
+    tag,
     protocol: 'vless',
     settings: {
       vnext: [
@@ -252,13 +252,29 @@ function xrayPath(chain, i) {
     streamSettings,
   };
 }
+function xrayPath(chain, i) {
+  let previous;
+  const hops = chain.map((value, j) => {
+    // Only the final hop belongs to the balancer and observatory.
+    const tag = j === chain.length - 1 ? `path-${i}` : `hop-${i}-${j}`;
+    const hop = xrayHop(value, tag, previous);
+    previous = tag;
+    return hop;
+  });
+  // Xray's default outbound must also traverse the entire chain.
+  return hops.reverse();
+}
 export function xray(c) {
   const listen = endpoint(c.listen);
   requireValue(
     ['127.0.0.1', '::1', 'localhost'].includes(listen.host),
     'Xray SOCKS must be loopback'
   );
-  const paths = c.via.map(xrayPath);
+  requireValue(
+    !listen.user,
+    'Xray export does not support listener credentials'
+  );
+  const paths = c.via.flatMap(xrayPath);
   requireValue(paths.length);
   const rules = localRules(c).map((rule) => ({
     type: 'field',

@@ -23,6 +23,7 @@ const commands = [
   'run',
 ];
 const behaviors = [
+  'nestedVLESS',
   'sites',
   'inspection',
   'caddy',

@@ -268,5 +268,11 @@
     "status": "complete",
     "evidence": "experiments/sites-check.mjs",
     "assertion": "Verified webhook replay"
+  },
+  "behavior.nestedVLESS": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/vpn-check.mjs",
+    "assertion": "Verified nested VLESS forwarding"
   }
 }
