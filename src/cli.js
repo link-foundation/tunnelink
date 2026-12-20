@@ -27,7 +27,7 @@ const help = {
     'serve starts a native listener. TCP and UDP forward to target. TLS uses cert and key. HTTPS and HTTP accept CONNECT. SOCKS5, SSH and VLESS accept only configured destinations.',
   via: 'Repeat --via for parallel paths. Separate nested hops with commas. A .lenv via link lists hops in order. A successful end-to-end probe enables each path. Failed paths are penalized.',
   firewall:
-    'allow and deny are source CIDR lists. Deny wins. Default loopback only. destinations are explicit TCP URLs for proxy requests. Add a ca to TLS listeners for mutual authentication.',
+    'Firewall allow and deny are source CIDR lists. Deny wins. Default loopback only. destinations are explicit TCP URLs for proxy requests. Add a ca to TLS listeners for mutual authentication.',
   ssh: 'ssh://user@host:22?pin=SHA256%3A... requires a verified host fingerprint and --identity FILE or a private configuration password. reverse uses --reverse tcp://host:port on the SSH server.',
   vpn: 'run --engine sing-box starts full TUN. run --engine xray starts SOCKS. Supply --probe https://host:443. VLESS links accept security, sni, pbk, sid, fp, flow, type and path. REALITY requires an engine.',
   routing:
@@ -84,7 +84,7 @@ async function menu(c) {
   try {
     for (;;) {
       const answer = await rl.question(
-        '[d]iagnose  [t]est  [c]onfiguration  [s]erve  [q]uit > '
+        '[d] diagnose  [t] test  [c] configuration  [s] serve  [q] quit > '
       );
       if (answer === 'q') {
         return;

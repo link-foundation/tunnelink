@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import { normalize, render, testPaths } from '../src/index.js';
+import { normalize, render, testPaths } from '../src/tunnelink.js';
 
 const origin = createServer((req, res) => {
   res.writeHead(204);

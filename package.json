@@ -3,7 +3,7 @@
   "version": "0.11.31",
   "description": "Links Notation network gateways, forwarding and VPN configuration",
   "type": "module",
-  "main": "src/index.js",
+  "main": "src/tunnelink.js",
   "types": "src/index.d.ts",
   "bin": {
     "example-package-name": "./bin/example-package-name.js",
@@ -19,7 +19,7 @@
   "exports": {
     ".": {
       "types": "./src/index.d.ts",
-      "import": "./src/index.js"
+      "import": "./src/tunnelink.js"
     }
   },
   "scripts": {

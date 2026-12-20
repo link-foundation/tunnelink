@@ -37,6 +37,8 @@ export function localRules(c) {
   for (const domain of c.domains) {
     if (['geosite:category-ru', 'geosite:ru'].includes(domain)) {
       rules.push(...bundle('category-ru').rules);
+    } else if (domain.startsWith('full:')) {
+      rules.push({ domain: [domain.slice(5)] });
     } else {
       requireValue(!domain.includes(':'), 'Unsupported domain group');
       rules.push({ domain_suffix: [domain] });
@@ -227,6 +229,10 @@ function xrayPath(chain, i) {
 }
 export function xray(c) {
   const listen = endpoint(c.listen);
+  requireValue(
+    ['127.0.0.1', '::1', 'localhost'].includes(listen.host),
+    'Xray SOCKS must be loopback'
+  );
   const paths = c.via.map(xrayPath);
   requireValue(paths.length);
   const rules = localRules(c).map((rule) => ({
@@ -237,7 +243,9 @@ export function xray(c) {
       ? undefined
       : [
           ...(rule.domain ?? []).map((d) => `full:${d}`),
-          ...rule.domain_suffix.map((d) => `domain:${d.replace(/^\./, '')}`),
+          ...(rule.domain_suffix ?? []).map(
+            (d) => `domain:${d.replace(/^\./, '')}`
+          ),
         ],
   }));
   const server = resolver(c);

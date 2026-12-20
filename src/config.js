@@ -68,6 +68,7 @@ export function endpoint(value) {
   const options = Object.fromEntries(url.searchParams);
   return {
     type,
+    path: url.pathname + url.search,
     host,
     port,
     options,
@@ -169,7 +170,28 @@ function importTool(data) {
   }
   const rules = data.route?.rules ?? data.routing?.rules ?? [];
   importRules(result, rules);
+  importSets(data.route?.rule_set ?? [], rules, result);
   return result;
+}
+function importSets(sets, rules, result) {
+  for (const entry of sets) {
+    if (
+      rules.some(
+        (rule) =>
+          rule.outbound === 'direct' &&
+          [rule.rule_set].flat().includes(entry.tag)
+      )
+    ) {
+      requireValue(
+        entry.type === 'inline',
+        'Supply local inline rules for migration'
+      );
+      importRules(
+        result,
+        entry.rules.map((r) => ({ ...r, outbound: 'direct' }))
+      );
+    }
+  }
 }
 function importRules(result, rules) {
   for (const rule of rules) {
@@ -187,7 +209,9 @@ function importRules(result, rules) {
       for (const v of [rule[key] ?? []].flat()) {
         const item = ['geoip', 'geosite'].includes(key)
           ? `${key}:${v}`
-          : v.replace(/^domain:/, '');
+          : key === 'domain' && !v.includes(':')
+            ? `full:${v}`
+            : v.replace(/^domain:/, '');
         result[target].push(item);
       }
     }
@@ -234,6 +258,10 @@ export function normalize(data = {}) {
       );
     }
   }
+  requireValue(
+    !c.engine || ['sing-box', 'xray', 'rust'].includes(c.engine),
+    'Unknown engine'
+  );
   requireValue(c.allow.length, 'Allowlist cannot be empty');
   c.timeout = bounded(c.timeout, 120000);
   c.interval = bounded(c.interval, 3600000);

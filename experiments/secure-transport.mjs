@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import net from 'node:net';
 import ssh from 'ssh2';
-import { normalize, serve, reverse } from '../src/index.js';
+import { normalize, serve, reverse } from '../src/tunnelink.js';
 import { dial, take } from '../src/transport.js';
 import { endpoint } from '../src/config.js';
 import { createHash } from 'node:crypto';

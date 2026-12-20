@@ -2,152 +2,152 @@
   "api.Pool": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "Pool"
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "Pool("
   },
   "api.add": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "add"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "add("
   },
   "api.allowed": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "allowed"
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "allowed("
   },
   "api.delay": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "delay"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "delay("
   },
   "api.diagnose": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "diagnose"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['diagnose'"
   },
   "api.multiply": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "multiply"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "multiply("
   },
   "api.normalize": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "normalize"
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "normalize("
   },
   "api.readConfig": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "readConfig"
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "readConfig("
   },
   "api.render": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "render"
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "render("
   },
   "api.reverse": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "reverse"
+    "evidence": "experiments/secure-transport.mjs",
+    "assertion": "reverse("
   },
   "api.runEngine": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "runEngine"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "runEngine("
   },
   "api.serialize": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "serialize"
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "serialize("
   },
   "api.serve": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "serve"
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "serve("
   },
   "api.testPaths": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/index.js",
-    "assertion": "testPaths"
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "testPaths("
   },
   "cli.serve": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/cli.js",
-    "assertion": "serve"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['serve'"
   },
   "cli.test": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/cli.js",
-    "assertion": "test"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['test'"
   },
   "cli.diagnose": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/cli.js",
-    "assertion": "diagnose"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['diagnose'"
   },
   "cli.export": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/cli.js",
-    "assertion": "export"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['export'"
   },
   "cli.migrate": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/cli.js",
-    "assertion": "migrate"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['migrate'"
   },
   "cli.install": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/cli.js",
-    "assertion": "install"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['install'"
   },
   "cli.reverse": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/cli.js",
-    "assertion": "reverse"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['reverse'"
   },
   "cli.container": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/cli.js",
-    "assertion": "container"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['container'"
   },
   "cli.docs": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/cli.js",
-    "assertion": "docs"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['docs'"
   },
   "cli.tui": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/cli.js",
-    "assertion": "tui"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['tui'"
   },
   "cli.run": {
     "owner": "javascript",
     "status": "complete",
-    "evidence": "src/cli.js",
-    "assertion": "run"
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['run'"
   },
   "native.tcp": {
     "owner": "rust-adapter",

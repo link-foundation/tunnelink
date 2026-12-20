@@ -4,7 +4,7 @@ import tls from 'node:tls';
 import dgram from 'node:dgram';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { allowed, endpoint, requireValue } from './config.js';
+import { address, allowed, endpoint, requireValue } from './config.js';
 import { credentials, dial, incoming, login, take } from './transport.js';
 
 function paths(c) {
@@ -12,12 +12,15 @@ function paths(c) {
 }
 export async function probe(chain, c) {
   const dest = endpoint(c.probe ?? c.target);
+  if (dest.type === 'udp') {
+    return probeUDP(chain, dest, c);
+  }
   const stream = await dial(chain, dest, c);
   const timer = setTimeout(() => stream.destroy(), c.timeout);
   try {
     if (['https', 'http'].includes(dest.type)) {
       stream.write(
-        `HEAD / HTTP/1.1\r\nHost: ${dest.host}\r\nConnection: close\r\n\r\n`
+        `HEAD ${dest.path || '/'} HTTP/1.1\r\nHost: ${address(dest.host)}:${dest.port}\r\nConnection: close\r\n\r\n`
       );
       requireValue(
         /^HTTP\/1\.[01] [23]/.test((await take(stream, 12)).toString())
@@ -26,6 +29,24 @@ export async function probe(chain, c) {
   } finally {
     clearTimeout(timer);
     stream.destroy();
+  }
+}
+async function probeUDP(chain, dest, c) {
+  requireValue(!chain.length);
+  const socket = datagram(dest.host);
+  const timer = setTimeout(
+    () => socket.emit('error', new Error('UDP timeout')),
+    c.timeout
+  );
+  try {
+    socket.connect(dest.port, dest.host);
+    await once(socket, 'connect');
+    const reply = once(socket, 'message');
+    socket.send(Buffer.from('tunnelink'));
+    await reply;
+  } finally {
+    clearTimeout(timer);
+    socket.close();
   }
 }
 // A cold path has no priority. Promote it only on a successful probe.
@@ -169,22 +190,29 @@ async function udpGateway(c, listener) {
         peers.delete(key);
         socket.close();
       };
-      peers.set(key, { socket, close });
+      peers.set(key, { socket, close, queue: [] });
       socket.once('error', close);
       socket.on('message', (reply) =>
         server.send(reply, peer.port, peer.address)
       );
-      socket.connect(target.port, target.host, () => socket.send(data));
+      socket.connect(target.port, target.host, () => {
+        const state = peers.get(key);
+        if (!state) {
+          return;
+        }
+        state.ready = true;
+        socket.send(data);
+        for (const packet of state.queue) {
+          socket.send(packet);
+        }
+        state.queue = [];
+      });
     } else if (peers.get(key).ready) {
       peers.get(key).socket.send(data);
+    } else if (peers.get(key).queue.length < 8) {
+      peers.get(key).queue.push(data);
     }
     const state = peers.get(key);
-    if (!state.ready && !state.waiting) {
-      state.waiting = true;
-      state.socket.once('connect', () => {
-        state.ready = true;
-      });
-    }
     clearTimeout(state.timer);
     state.timer = setTimeout(state.close, c.timeout);
   });
@@ -296,6 +324,7 @@ export async function serve(c) {
   if (c.engine === 'rust') {
     return nativeForward(c);
   }
+  requireValue(!c.engine, 'Use run for VPN engines');
   const listener = endpoint(c.listen);
   if (listener.type === 'udp') {
     return udpGateway(c, listener);
@@ -309,6 +338,12 @@ export async function serve(c) {
   requireValue(c.target || c.probe, 'Need a target or probe');
   if (['tcp', 'tls'].includes(listener.type)) {
     requireValue(c.target);
+  }
+  if (c.target) {
+    requireValue(
+      ['tcp', 'tls', 'http', 'https'].includes(endpoint(c.target).type),
+      'Unsupported target'
+    );
   }
   const pool = new Pool(c);
   const sockets = new Set();

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import * as api from '../src/index.js';
+import * as api from '../src/tunnelink.js';
 
 const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const digest = (file) => createHash('sha256').update(read(file)).digest('hex');
@@ -24,6 +24,7 @@ const commands = [
 const native = ['tcp', 'udp', 'cidr', 'refusal', 'shutdown'];
 const files = [
   'src/config.js',
+  'src/tunnelink.js',
   'src/gateway.js',
   'src/transport.js',
   'src/forward.js',
@@ -39,6 +40,7 @@ const files = [
   'tests/fixtures/policy.tsv',
   'tests/tunnelink.test.js',
   'experiments/forward-check.mjs',
+  'experiments/cli-check.mjs',
   'experiments/secure-transport.mjs',
   'scripts/forward-gate.mjs',
 ];

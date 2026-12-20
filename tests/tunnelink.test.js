@@ -13,7 +13,7 @@ import {
   render,
   testPaths,
   Pool,
-} from '../src/index.js';
+} from '../src/tunnelink.js';
 import { endpoint } from '../src/config.js';
 import { options } from '../src/cli.js';
 import { dial, take } from '../src/transport.js';

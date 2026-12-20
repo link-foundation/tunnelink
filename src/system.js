@@ -145,7 +145,12 @@ export function testPaths(c) {
   ).refresh();
 }
 export async function runEngine(c) {
-  requireValue(c.probe, 'Supply an HTTP health URL');
+  requireValue(
+    c.probe &&
+      ['http', 'https'].includes(endpoint(c.probe).type) &&
+      ['sing-box', 'xray'].includes(c.engine),
+    'Supply an HTTP health URL and engine'
+  );
   const results = await testPaths(c);
   const ready = results.filter((item) => item.ok).sort((a, b) => a.ms - b.ms);
   requireValue(ready.length, 'All probes failed');
@@ -193,6 +198,7 @@ export async function install(c) {
     existsSync('/usr/local/bin/tunnelink') && existsSync('/dev/net/tun'),
     'Check installation path and TUN'
   );
+  requireValue(c.probe && ['http', 'https'].includes(endpoint(c.probe).type));
   const configured = { ...c, engine: 'sing-box' };
   const paths = await testPaths(configured);
   requireValue(

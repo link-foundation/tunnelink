@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import net from 'node:net';
 import dgram from 'node:dgram';
 import { setTimeout as delay } from 'node:timers/promises';
-import { normalize, serve } from '../src/index.js';
+import { normalize, serve } from '../src/tunnelink.js';
 import { forwardInput } from '../src/forward.js';
 import { take } from '../src/transport.js';
 
