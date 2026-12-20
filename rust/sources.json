@@ -22,7 +22,7 @@
   "rust/Cargo.toml": "5de1e2157c9c4c53120878bbe5e798622bc9ea4859a944ac92ef5d8723e0459d",
   "package-lock.json": "384091c6640f8f782c66e45828bf959b0c01580a84baa95df6a500c58f093f76",
   "tests/fixtures/policy.tsv": "359edd49b93e39b088913a9b0b9cdd82a601a5e690025bedff99a294acb6ac9e",
-  "tests/tunnelink.test.js": "c525a48e4063703a7733a5fb2ab1c4e47554df276ed67922a0962da8957bb059",
+  "tests/tunnelink.test.js": "791d2cc0d0df52f7efb0842ea54581dd6e3ad58048a1323356334de38392f114",
   "experiments/forward-check.mjs": "5c6cf063187f32c6ece6beaff932577db01ef09a71c225696f9949e58f872792",
   "experiments/cli-check.mjs": "ee2333caa0ec9d5bfafbdd91135b8088e587e6f364a469df5b2fac439a46b46b",
   "experiments/secure-transport.mjs": "a3639351634717e10ff853fb81e4a8085bb5df8adfcddbc866059d39eca5b273",

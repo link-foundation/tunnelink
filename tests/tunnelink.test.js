@@ -462,7 +462,18 @@ describe('web routing', () => {
           out.indexOf('reverse_proxy @trusted')
     );
     assert.ok(!render(c, 'caddy', privateData).includes('local_certs'));
-    assert.ok(!render(c, 'caddy-local').includes('example.org'));
+    const redacted = `listen: REDACTED
+allow: REDACTED REDACTED
+deny: REDACTED
+timeout: REDACTED
+interval: REDACTED
+ipv6: REDACTED
+site: REDACTED REDACTED
+site: REDACTED REDACTED
+`;
+    for (const tool of ['caddy', 'caddy-local', 'ngrok']) {
+      assert.equal(render(c, tool), redacted);
+    }
     for (const site of [
       [],
       [[]],
