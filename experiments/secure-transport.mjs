@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import net from 'node:net';
+import dgram from 'node:dgram';
 import http from 'node:http';
 import https from 'node:https';
 import ssh from 'ssh2';
@@ -244,6 +245,75 @@ async function publish(c) {
     app.close();
   }
 }
+async function publishUDP(c) {
+  const origin = dgram.createSocket('udp4');
+  const ports = new Set();
+  origin.on('message', (data, peer) => {
+    ports.add(peer.port);
+    origin.send(data, peer.port, peer.address);
+  });
+  origin.bind(0, host);
+  await once(origin, 'listening');
+  const probe = dgram.createSocket('udp4');
+  probe.bind(0, host);
+  await once(probe, 'listening');
+  const bind = probe.address().port;
+  await new Promise((resolve) => probe.close(resolve));
+  const remote = `udp://${host}:${bind}`;
+  const agent = {
+    ...c,
+    reverse: remote,
+    target: `udp://${host}:${origin.address().port}`,
+  };
+  const relay = await serve({
+    ...c,
+    reverse: remote,
+    target: undefined,
+    via: [],
+  });
+  const clients = [dgram.createSocket('udp4'), dgram.createSocket('udp4')];
+  let binding;
+  try {
+    await assert.rejects(reverse({ ...agent, target }));
+    await assert.rejects(
+      reverse({ ...c, reverse: remote.replace('udp:', 'tcp:') })
+    );
+    binding = await reverse(agent);
+    await Promise.all(
+      clients.map(async (client, i) => {
+        const packets = [Buffer.from(`peer-${i}`), Buffer.alloc(36000, i + 1)];
+        const received = [];
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(
+            () => reject(new Error('UDP replies timed out')),
+            4000
+          );
+          client.on('message', (data) => {
+            received.push(data);
+            if (received.length === packets.length) {
+              clearTimeout(timer);
+              resolve();
+            }
+          });
+          for (const packet of packets) {
+            client.send(packet, bind, host);
+          }
+        });
+        assert.deepEqual(received, packets);
+      })
+    );
+    assert.equal(ports.size, clients.length);
+    console.log('Verified reverse UDP peer isolation and packet boundaries');
+  } finally {
+    for (const client of clients) {
+      client.close();
+    }
+    binding?.close();
+    await binding?.closed;
+    relay.close();
+    origin.close();
+  }
+}
 async function secureShell() {
   const keys = ssh.utils.generateKeyPairSync('ed25519');
   const pin = createHash('sha256')
@@ -266,6 +336,7 @@ async function secureShell() {
     reverse: remote,
   });
   await publish({ ...c, reverse: `tcp://${host}:${await port()}` });
+  await publishUDP(c);
   let gateway = await serve({ ...c, via: [] });
   try {
     await send(c, [listen]);

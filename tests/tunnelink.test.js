@@ -299,6 +299,55 @@ describe('health selection', () => {
 });
 
 describe('web publishing', () => {
+  it('refuses cleartext ingress with client certificate policy', async () => {
+    const c = normalize({
+      listen: await free('http'),
+      hostname: local,
+      target: await free('http'),
+      ca: 'client-ca.pem',
+    });
+    await assert.rejects(
+      serve(c).then((edge) => edge.close()),
+      /HTTPS/
+    );
+  });
+  it('refuses stream exports that would discard authentication or change transport', () => {
+    const c = normalize({
+      listen: 'https://reader:password@localhost',
+      target: 'tcp://127.0.0.1:8080',
+      key: 'key.pem',
+      cert: 'cert.pem',
+      via: ['ssh://user@relay:22'],
+    });
+    for (const tool of ['nginx', 'traefik']) {
+      assert.throws(() => render(c, tool, privateData));
+      assert.throws(() =>
+        render(
+          { ...c, listen: 'tcp://localhost:9000', target: 'tls://backend:443' },
+          tool,
+          privateData
+        )
+      );
+    }
+    assert.throws(() =>
+      render(
+        {
+          ...c,
+          listen: 'tcp://localhost:9000',
+          reverse: 'udp://localhost:9000',
+        },
+        'ssh',
+        privateData
+      )
+    );
+    assert.throws(() =>
+      render(
+        { ...c, listen: 'tcp://localhost:9000', via: [c.via[0], c.via[0]] },
+        'ssh',
+        privateData
+      )
+    );
+  });
   it('exports ngrok v3 with the original traffic policy and refuses unsafe translations', () => {
     const c = normalize({
       listen: 'https://127.0.0.1:8443',

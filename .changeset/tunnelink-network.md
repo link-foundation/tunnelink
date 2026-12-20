@@ -2,4 +2,4 @@
 '@link-foundation/tunnelink': minor
 ---
 
-Add the Tunnelink CLI, Links Notation configuration, network gateways, authenticated web publishing, ngrok export, Docker image and VPN adapters.
+Add the Tunnelink CLI, Links Notation configuration, network gateways, reverse TCP and UDP, authenticated web publishing, ngrok export, Docker image and VPN adapters.

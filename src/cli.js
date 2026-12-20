@@ -30,7 +30,7 @@ const help = {
   via: 'Repeat --via for parallel paths. Separate nested hops with commas. A .lenv via link lists hops in order. A successful end-to-end probe enables each path. Failed paths are penalized.',
   firewall:
     'Firewall allow and deny are source CIDR lists. Deny wins. Default loopback only. destinations are explicit TCP URLs for proxy requests. Add a ca to TLS listeners for mutual authentication.',
-  ssh: 'ssh://user@host:22?pin=SHA256%3A... requires a verified host fingerprint and --identity FILE or a private configuration password. reverse uses --reverse tcp://host:port on the SSH server. Established reverse bindings retry after interval milliseconds on disconnect.',
+  ssh: 'ssh://user@host:22?pin=SHA256%3A... requires a verified host fingerprint and --identity FILE or a private configuration password. reverse uses --reverse tcp://host:port on the SSH server. To reverse UDP use udp:// addresses for both reverse and target with a Tunnelink relay. Established reverse bindings retry after interval milliseconds on disconnect.',
   vpn: 'run --engine sing-box starts full TUN. run --engine xray starts SOCKS. Supply --probe https://host:443. VLESS links accept security, sni, pbk, sid, fp, flow, type and path. REALITY requires an engine.',
   routing:
     'direct CIDRs and domains bypass the VPN. Bundled groups include geoip:private, geoip:ru and geosite:category-ru. DNS goes through the pool. ipv6 defaults to false.',

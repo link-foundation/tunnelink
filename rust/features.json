@@ -208,5 +208,17 @@
     "status": "complete",
     "evidence": "tests/tunnelink.test.js",
     "assertion": "consumes fragmented handshakes"
+  },
+  "behavior.reverseUDP": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/secure-transport.mjs",
+    "assertion": "Verified reverse UDP peer isolation"
+  },
+  "behavior.streamRefusal": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "refuses stream exports"
   }
 }

@@ -21,7 +21,15 @@ const commands = [
   'tui',
   'run',
 ];
-const behaviors = ['ingress', 'ngrok', 'reconnect', 'socksAuth', 'fragments'];
+const behaviors = [
+  'ingress',
+  'ngrok',
+  'reconnect',
+  'socksAuth',
+  'fragments',
+  'reverseUDP',
+  'streamRefusal',
+];
 const native = ['tcp', 'udp', 'cidr', 'refusal', 'shutdown'];
 const files = [
   'bin/tunnelink.js',
@@ -29,6 +37,7 @@ const files = [
   'src/tunnelink.js',
   'src/gateway.js',
   'src/ingress.js',
+  'src/reverse-udp.js',
   'src/index.d.ts',
   'src/transport.js',
   'src/forward.js',

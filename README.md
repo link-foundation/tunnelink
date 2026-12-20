@@ -37,7 +37,7 @@ Each `via` row describes one candidate path, with hops in connection order. On t
 
 ### Listeners and policy
 
-- `tcp` and `udp` map the listener port to one target. UDP is direct. `tls` terminates TLS using `key` and `cert`. Add a `ca` to require client certificates. The same credential paths apply to outbound TLS. A fixed TCP or TLS listener can front a web application.
+- `tcp` and `udp` map the listener port to one target. Use direct UDP for this listener. Reverse UDP uses an SSH listener as described below. `tls` terminates TLS using `key` and `cert`. Add a `ca` to require client certificates. The same credential paths apply to outbound TLS. A fixed TCP or TLS listener can front a web application.
 - `http` and `https` accept CONNECT. Listener user information enables Basic authentication. Use HTTPS for credentials. `socks5` accepts CONNECT and requires username/password authentication when listener credentials are configured. SOCKS5 authentication is cleartext, so protect the transport. `vless` uses a UUID in the URI user field and TLS. Native VLESS supports TCP over ordinary TLS. Select a VPN engine for REALITY, Vision or WebSocket.
 - `ssh` accepts public-key forwarding with server `key` and authorized `clientKey`. SSH clients verify the independently obtained SHA256 host key fingerprint in `pin`. Set `identity` for private-key login. `reverse` opens the configured remote TCP address on the first SSH hop and forwards connections to `target`. A Tunnelink SSH server must explicitly configure that same `reverse` address.
 - `deny` takes precedence over `allow`. Default access is loopback only. Proxy destinations must match the configured `target` or a member of `destinations` by host and port. Use distinct listeners and policies at each trust boundary. Run multiple instances for separate traffic classes.
@@ -51,9 +51,15 @@ For an ngrok-style setup with your own relay, copy the [publishing examples](exa
 2. On the machine running the web app, run `tunnelink reverse --config agent.lenv`. This makes an outbound SSH connection and forwards the relay's loopback port 9000 to local port 3000. A lost session retries every five seconds in this example. Initial authentication or bind failures exit with an error.
 3. On the relay, run `tunnelink serve --config web.lenv` in a separate process. Connect to the configured HTTPS hostname on port 8443. Keep port 9000 private. Local users on the relay can reach that port directly, so use a dedicated trusted host.
 
-Setting `hostname` switches an HTTP or HTTPS listener from CONNECT to a fixed web origin. The proxy checks the source CIDR and Host, forwards the request path, query and body, supports WebSocket upgrades and replaces client-supplied forwarding headers. Set `ca` for client certificates or add a username and password to the HTTPS listener URI for Basic authentication. Edge credentials are removed before forwarding. Use a private file. The target must be an HTTP(S) origin without a path. HTTPS upstreams use the runtime trust store. `timeout` limits upstream inactivity in milliseconds.
+Setting `hostname` switches an HTTP or HTTPS listener from CONNECT to a fixed web origin. The proxy checks the source CIDR and Host, forwards the request path, query and body, supports WebSocket upgrades and replaces client-supplied forwarding headers. Set `ca` for client certificates or add a username and password to the HTTPS listener URI for Basic authentication. Edge credentials are removed before forwarding. Cleartext web listeners reject certificate settings. Set `TUNNELINK_DEBUG=1` for refused status codes without request data. Use a private file. The target must be an HTTP(S) origin without a path. HTTPS upstreams use the runtime trust store. `timeout` limits upstream inactivity in milliseconds.
 
 Alternatively, set an assigned domain and allowed networks in `ngrok.lenv`, then run `tunnelink export ngrok --config ngrok.lenv --output agent.yml` and `ngrok config check --config agent.yml`. The v3 export uses managed HTTPS, forwards to the fixed target and enforces source ranges. It disables the agent inspection UI and rejects local TLS files, listener credentials and chained paths. Supply agent authentication separately when starting ngrok. Exporting does not provision a domain or contact a provider.
+
+### Publish a UDP service
+
+Use the same SSH relay and agent files without the web listener. Set `reverse: 'udp://127.0.0.1:9000'` on both ends and `target: 'udp://127.0.0.1:3000'` on the agent. Start the relay and agent as above. Send datagrams to port 9000 on the relay. The relay checks its source rules for the SSH client and each datagram sender. The agent checks the reported sender before contacting the target.
+
+This extension requires Tunnelink at both ends. One SSH channel per source address and port carries datagrams prefixed by a two-byte network-order length. The relay accepts up to 128 simultaneous peers, queues up to eight packets during channel setup and drops packets under backpressure. Idle channels close after `timeout` milliseconds. SSH retransmission can delay later datagrams. Use direct UDP for latency-sensitive traffic.
 
 ### Docker image
 
@@ -85,7 +91,7 @@ For a full tunnel choose `sing-box` 1.14, one or more `via` rows, an explicit HT
 
 ### Other adapters and API
 
-`export TOOL` also accepts `lenv`, `json`, `yaml`, `xml`, `ssh`, `nginx`, `traefik`, `iptables` `docker` and `ngrok`. XML describes Tunnelink fields. The OpenSSH stanza uses known_hosts. The nginx stream block and Traefik TCP dynamic config map fixed targets. Define Traefik's static `tunnelink` entry point separately. The firewall fragment targets one address family and port. Review placement with existing firewall rules before use. Docker output is an argument array. These exports do not install or activate rules.
+`export TOOL` also accepts `lenv`, `json`, `yaml`, `xml`, `ssh`, `nginx`, `traefik`, `iptables`, `docker` and `ngrok`. XML describes Tunnelink fields. The OpenSSH stanza uses known_hosts and maps one SSH hop to a TCP target. The nginx stream block and Traefik TCP dynamic config map fixed TCP targets. nginx also supports direct UDP. These are individual configuration fragments. Apply the remaining layers separately, including SSH on stream exports and TLS on OpenSSH exports. Stream exports reject HTTP logins, hostname routing and encrypted upstreams. Define Traefik's static `tunnelink` entry point separately. The firewall fragment targets one address family and port. Review placement with existing firewall rules before use. Docker output is an argument array. These exports do not install or activate rules.
 
 ```js
 import { normalize, serve } from '@link-foundation/tunnelink';

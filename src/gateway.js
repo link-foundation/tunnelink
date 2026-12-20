@@ -1,4 +1,5 @@
 import { ingress } from './ingress.js';
+import { agentUDP, bindAddress, relayUDP } from './reverse-udp.js';
 import { nativeForward } from './forward.js';
 import net from 'node:net';
 import tls from 'node:tls';
@@ -234,7 +235,10 @@ function reverseListener(client, c) {
   let server;
   client.on('close', () => server?.close());
   client.on('request', (accept, reject, name, info) => {
-    if (info?.bindAddr !== remote.host || info.bindPort !== remote.port) {
+    if (
+      info?.bindAddr !== bindAddress(remote) ||
+      info.bindPort !== remote.port
+    ) {
       reject?.();
       return;
     }
@@ -248,31 +252,38 @@ function reverseListener(client, c) {
       reject?.();
       return;
     }
-    server = net.createServer((socket) => {
-      socket.on('error', () => socket.destroy());
-      if (!allowed(c, socket.remoteAddress)) {
-        socket.destroy();
-        return;
-      }
-      client.forwardOut(
-        remote.host,
-        remote.port,
-        socket.remoteAddress,
-        socket.remotePort,
-        (error, channel) => {
-          if (error) {
+    const udp = remote.type === 'udp';
+    server = udp
+      ? relayUDP(client, remote, c)
+      : net.createServer((socket) => {
+          socket.on('error', () => socket.destroy());
+          if (!allowed(c, socket.remoteAddress)) {
             socket.destroy();
             return;
           }
-          bridge(socket, channel);
-        }
-      );
-    });
+          client.forwardOut(
+            remote.host,
+            remote.port,
+            socket.remoteAddress,
+            socket.remotePort,
+            (error, channel) => {
+              if (error) {
+                socket.destroy();
+                return;
+              }
+              bridge(socket, channel);
+            }
+          );
+        });
     server.once('error', () => {
       server = null;
       reject?.();
     });
-    server.listen(remote.port, remote.host, () => accept?.());
+    if (udp) {
+      server.bind(remote.port, remote.host, () => accept?.());
+    } else {
+      server.listen(remote.port, remote.host, () => accept?.());
+    }
   });
 }
 async function sshGateway(c, pool, sockets) {
@@ -332,8 +343,8 @@ function validateListener(c, listener) {
   const relay = listener.type === 'ssh' && c.reverse;
   if (relay) {
     requireValue(
-      endpoint(c.reverse).type === 'tcp',
-      'SSH reverse needs a TCP bind'
+      ['tcp', 'udp'].includes(endpoint(c.reverse).type),
+      'SSH reverse needs a TCP or UDP bind'
     );
   }
   requireValue(relay || c.target || c.probe, 'Need a target or probe');
@@ -436,8 +447,9 @@ async function bindReverse(c) {
   const target = endpoint(c.target);
   requireValue(
     hop.type === 'ssh' &&
-      remote.type === 'tcp' &&
-      ['tcp', 'tls', 'http', 'https'].includes(target.type)
+      ((remote.type === 'tcp' &&
+        ['tcp', 'tls', 'http', 'https'].includes(target.type)) ||
+        (remote.type === 'udp' && target.type === 'udp'))
   );
   const socket = net.connect(hop.port, hop.host);
   socket.on('error', () => socket.destroy());
@@ -450,10 +462,14 @@ async function bindReverse(c) {
       reject();
       return;
     }
+    if (remote.type === 'udp') {
+      agentUDP(accept(), target, c.timeout);
+      return;
+    }
     dial([], target, c).then((out) => bridge(accept(), out), reject);
   });
   await new Promise((resolve, reject) =>
-    client.forwardIn(remote.host, remote.port, (err) =>
+    client.forwardIn(bindAddress(remote), remote.port, (err) =>
       err ? reject(err) : resolve()
     )
   ).catch((error) => {

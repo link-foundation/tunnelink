@@ -101,7 +101,7 @@ function upgrade(socket, head, response, upstream, data) {
   socket.pipe(upstream).pipe(socket);
 }
 
-export async function ingress(c, listen) {
+function validateOrigin(c, listen) {
   const origin = endpoint(c.target);
   requireValue(
     ['http', 'https'].includes(listen.type) &&
@@ -116,11 +116,20 @@ export async function ingress(c, listen) {
     'Use a fixed HTTP(S) origin for hostname routing'
   );
   const secure = listen.type === 'https';
+  requireValue(
+    secure || ![c.ca, c.cert, c.key].some(Boolean),
+    'Certificate settings require an HTTPS listener'
+  );
   requireValue(!secure || (c.cert && c.key), 'HTTPS requires cert and key');
   requireValue(
     !listen.user || (secure && listen.password),
     'Use HTTPS and a password for access control'
   );
+  return origin;
+}
+export async function ingress(c, listen) {
+  const origin = validateOrigin(c, listen);
+  const secure = listen.type === 'https';
   const server = secure
     ? https.createServer({
         ...credentials(c),
@@ -140,6 +149,9 @@ export async function ingress(c, listen) {
   function dispatch(req, res, head) {
     const socket = req.socket;
     const fail = (code) => {
+      if (process.env.TUNNELINK_DEBUG === '1') {
+        console.error('Tunnelink web request refused', code);
+      }
       if (!res) {
         socket.end(
           `HTTP/1.1 ${code} ${http.STATUS_CODES[code]}\r\nConnection: close\r\n\r\n`

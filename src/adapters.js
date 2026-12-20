@@ -120,9 +120,21 @@ function traefik(c, l, t) {
   return stringify({ tcp, tls });
 }
 function ssh(c, l, t) {
+  requireValue(
+    c.via.length === 1 &&
+      c.via[0].length === 1 &&
+      t?.type === 'tcp' &&
+      !t.user &&
+      !l.user,
+    'OpenSSH needs one SSH hop and a fixed TCP target'
+  );
   const hop = endpoint(c.via[0][0]);
   requireValue(hop.type === 'ssh' && /^[\w.-]+$/.test(hop.user));
   const remote = c.reverse ? endpoint(c.reverse) : null;
+  requireValue(
+    !remote || (remote.type === 'tcp' && !remote.user),
+    'OpenSSH reverse forwarding requires a TCP bind'
+  );
   return `Host tunnelink
   HostName ${hop.host}
   User ${hop.user}
@@ -182,6 +194,20 @@ function xml(c) {
   );
   return `<tunnelink>\n${values.join('\n')}\n</tunnelink>\n`;
 }
+function validateStream(tool, c, l, t) {
+  if (tool === 'nginx' || tool === 'traefik') {
+    const udp = tool === 'nginx' && l.type === 'udp';
+    requireValue(
+      !l.user &&
+        !t?.user &&
+        !c.reverse &&
+        (udp || ['tcp', 'tls'].includes(l.type)) &&
+        t?.type === (udp ? 'udp' : 'tcp') &&
+        (l.type === 'tls' || ![c.ca, c.cert, c.key].some(Boolean)),
+      'Stream exports require a fixed TCP or TLS listener and TCP target, or nginx UDP forwarding'
+    );
+  }
+}
 export function render(c, tool = 'lenv', { privateData = false } = {}) {
   if (tool === 'lenv') {
     return serialize(c, { privateData });
@@ -209,6 +235,7 @@ export function render(c, tool = 'lenv', { privateData = false } = {}) {
     !c.hostname || !['nginx', 'traefik', 'ssh'].includes(tool),
     'Stream adapters cannot enforce hostname routing'
   );
+  validateStream(tool, c, l, t);
   if (adapters.has(tool)) {
     return adapters.get(tool)(c, l, t);
   }
