@@ -2,13 +2,13 @@ source_line	category	project	overlap	missing_or_unverified
 41	open source	Telebit	web	catalog gives no feature detail
 42	open source	tunnel.pyjam.as	wg	clientless provisioned access
 43	open source	SSH-J.com	ssh	public anonymous jump service
-44	open source	Greenhouse	web	automated HTTPS
+44	open source	Greenhouse	web caddy	public certificate issuance
 45	open source	frp	tcp udp	direct peer discovery
 46	open source	ngrok 1.0	web	legacy agent protocol
-47	open source	Pangolin	web	managed user identity and certificate renewal
+47	open source	Pangolin	web caddy	managed user identity and certificate renewal
 48	open source	localtunnel/localtunnel	web	public URL allocation
-49	open source	chisel	ssh	custom WebSocket transport and automatic certificates
-50	open source	rathole	tcp udp	hot reload
+49	open source	chisel	ssh caddy	custom WebSocket transport and public issuance
+50	open source	rathole	tcp udp	TCP and UDP hot reload
 51	open source	sshuttle	vpn ssh	transparent SSH subnet routing
 52	open source	bore	tcp	bore interoperability
 53	open source	gost	tcp udp vpn	TAP and administration API
@@ -17,28 +17,28 @@ source_line	category	project	overlap	missing_or_unverified
 56	open source	zrok	web tcp	shared resource management
 57	open source	sish	ssh web	dynamic public endpoints
 58	open source	expose	web	provider integration
-59	open source	pgrok/pgrok	ssh web	multi-tenant routing
+59	open source	pgrok/pgrok	ssh web sites	tenant identity isolation
 60	open source	go-http-tunnel	web	HTTP/2 multiplexing
 61	open source	progrium/localtunnel	web	public endpoint service
-62	open source	portr	web	request capture and replay
+62	open source	portr	web replay	administration page
 63	open source	piko	web	cluster scheduling
 64	open source	gsocket/Global Socket	tcp	direct NAT traversal
 65	open source	Tunnelmole	web	hosted URL allocation
 66	open source	Selfhosted Gateway	docker web	automated private network
 67	open source	Wiredoor	wg web	identity provider integration
-68	open source	SirTunnel	ssh web	automatic Caddy configuration
+68	open source	SirTunnel	ssh web caddy	automatic relay setup
 69	open source	jprq	web	WebSocket as the underlying transport
 70	open source	boringproxy	web	browser control panel
-71	open source	Orbien	tcp web	hot reload
+71	open source	Orbien	tcp web sites	TCP reload, QUIC and KCP
 72	open source	Wiretap	wg	peer routing and provisioning
-73	open source	NPS Enhanced	web tcp udp	administration UI and automatic certificates
+73	open source	NPS Enhanced	web tcp udp caddy	administration UI and public issuance
 74	open source	reverst	web	HTTP/3 and QUIC
 75	open source	PageKite	web	provider-specific protocol
 76	open source	rustunnel	web tcp	automatic public domain allocation
 77	open source	tunnl.gg	ssh web	anonymous hosted service
 78	open source	onionpipe	none	Tor onion publication
 79	open source	Port Buddy	tcp	public relay provisioning
-80	open source	pipenet	web api	shared port for separate services
+80	open source	pipenet	web api sites	interoperability with pipenet clients
 81	open source	tunneller	none	catalog gives no feature detail
 82	open source	Crowbar	tcp	transport over GET and POST
 83	open source	tunelo	web	QUIC and file explorer
@@ -48,11 +48,11 @@ source_line	category	project	overlap	missing_or_unverified
 87	open source	remotemoe	ssh	interactive relay shell
 88	open source	EXPOSE	ssh web	worldwide hosted service
 89	open source	docker-tunnel	docker ssh	automatic nginx orchestration
-90	open source	tunwg	wg	automatic certificates
+90	open source	tunwg	wg caddy	automatic client-side public certificate handling
 91	open source	jerson/pgrok	web	legacy protocol
 92	open source	Portal	web	automatic public domain allocation
 93	open source	hypertunnel	none	catalog gives no active service
-94	open source	reverse-tunnel	tcp udp docker	automated certificates
+94	open source	reverse-tunnel	tcp udp docker caddy	public certificate issuance
 95	open source	chiSSL	web	Chisel interoperability
 96	open source	srv.us	ssh web	key-derived hostnames
 97	open source	jkuri/bore	ssh web	bore interoperability
@@ -74,17 +74,17 @@ source_line	category	project	overlap	missing_or_unverified
 113	open source	netmask	tcp udp	graphical client
 114	open source	ephemeral-hidden-service	none	ephemeral Tor services
 115	open source	TunnelAPI 1.0	web	public endpoint service
-120	commercial	ngrok	web ngrok	public provisioning and traffic inspection
-121	commercial	Webhook Relay	web tcp	managed domains and webhook replay
-122	commercial	Cloudflare Tunnel	ssh web	provider DNS and automatic certificates
+120	commercial	ngrok	web ngrok sites replay	public provisioning and full inspection dashboard
+121	commercial	Webhook Relay	web tcp caddy replay	managed domains and Kubernetes operator
+122	commercial	Cloudflare Tunnel	ssh web caddy	provider DNS and certificate management
 123	commercial	Microsoft Dev Tunnels	web	developer account integration
 124	commercial	Livecycle Docker Extension	docker web	shared debugging dashboard
-125	commercial	Beeceptor	web	API mocking and inspection
+125	commercial	Beeceptor	web replay	API mocking and live response changes
 126	commercial	Pinggy	ssh web tcp	web debugger and public endpoint
 127	commercial	tuns.sh	ssh web	provider-specific forwarding
 128	commercial	Loophole	web	managed certificates and QR sharing
 129	commercial	localhost.run	ssh web	hosted domain assignment
-130	commercial	Packetriot	web	HTTP inspection and certificates
+130	commercial	Packetriot	web replay caddy	public issuance and enterprise integration
 131	commercial	Horizon Tunnel	web	hosted persistent URL
 132	commercial	Hoppy	wg	static address assignment
 133	commercial	gw.run	web	email-based identity sharing
@@ -101,11 +101,11 @@ source_line	category	project	overlap	missing_or_unverified
 144	commercial	instatunnel	web tcp	domain and certificate provisioning
 145	commercial	remote.it	ssh web tcp docker	managed service registration
 146	commercial	StaqLab Tunnel	ssh	hosted service
-147	commercial	LocalCan	web tcp	local DNS and automated HTTPS
+147	commercial	LocalCan	web tcp replay caddy	mDNS and MCP integration
 148	commercial	Openport.io	web tcp	control REST API and dashboard
 149	commercial	Lokal.so	web tcp udp	debugger and object storage
 150	commercial	Optimistix Tunnel	ssh web tcp	anonymous public relay
-151	commercial	Svix Play	web	webhook debugging and replay
+151	commercial	Svix Play	web replay	automatic hosted webhook URLs
 152	commercial	GetPublicIP	wg tcp udp	dedicated public addresses and ICMP service
 153	commercial	SteadIP	tcp	static address allocation
 155	commercial	ProxyLink	web tcp udp	router deployment and managed TLS
