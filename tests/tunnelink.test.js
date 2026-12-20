@@ -144,6 +144,24 @@ describe('tunnelink configuration', () => {
   });
 });
 describe('native listeners', () => {
+  it('refuses credentials on ports without an authentication handshake', async () => {
+    for (const kind of ['tcp', 'udp', 'tls']) {
+      const listen = (await free(kind)).replace('://', '://user:pass@');
+      const target = await free(kind === 'udp' ? 'udp' : 'tcp');
+      const c = normalize({ listen, target });
+      await assert.rejects(
+        serve(c).then((h) => h.close()),
+        /credentials/
+      );
+      await assert.rejects(serve({ ...c, engine: 'rust' }), /credentials/);
+    }
+    const listen = await free();
+    const target = (await free()).replace('://', '://user:pass@');
+    await assert.rejects(
+      serve(normalize({ listen, target })).then((h) => h.close()),
+      /credentials/
+    );
+  });
   it('consumes fragmented handshakes and preserves pipelined bytes', async () => {
     const input = new PassThrough();
     const result = take(input, 3);

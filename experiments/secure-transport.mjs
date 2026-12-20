@@ -340,6 +340,7 @@ async function secureShell() {
   let gateway = await serve({ ...c, via: [] });
   try {
     await send(c, [listen]);
+    await assert.rejects(send(c, [listen.replace('user@', 'other@')]));
     await assert.rejects(send(c, [`${listen}bad`]));
     const handle = await reverse({ ...c, interval: 100 });
     try {

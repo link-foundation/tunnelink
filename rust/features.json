@@ -238,5 +238,11 @@
     "status": "complete",
     "evidence": "tests/tunnelink.test.js",
     "assertion": "cancels the slow engine probe"
+  },
+  "behavior.bindingAuth": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "refuses credentials on ports"
   }
 }

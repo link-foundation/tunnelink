@@ -288,6 +288,7 @@ function reverseListener(client, c) {
 }
 async function sshGateway(c, pool, sockets) {
   const { Server, utils } = (await import('ssh2')).default;
+  const { user } = endpoint(c.listen);
   const key = utils.parseKey(readFileSync(c.clientKey));
   requireValue(!Array.isArray(key) && !(key instanceof Error));
   const server = new Server(
@@ -304,6 +305,7 @@ async function sshGateway(c, pool, sockets) {
       client.on('authentication', (ctx) => {
         if (
           ctx.method === 'publickey' &&
+          (!user || ctx.username === user) &&
           ctx.key.data.equals(key.getPublicSSH()) &&
           (!ctx.signature ||
             key.verify(ctx.blob, ctx.signature, ctx.hashAlgo) === true)
@@ -366,19 +368,36 @@ function validateListener(c, listener) {
     );
   }
 }
+function checkBindings(c) {
+  const listener = endpoint(c.listen);
+  if (listener.user) {
+    requireValue(
+      ['http', 'https', 'socks5'].includes(listener.type) ||
+        (['ssh', 'vless'].includes(listener.type) && !listener.password),
+      'Unsupported listener credentials'
+    );
+  }
+  for (const uri of [c.target, c.reverse, c.probe, ...c.destinations]) {
+    requireValue(
+      !uri || !endpoint(uri).user,
+      'Unsupported endpoint credentials'
+    );
+  }
+  return listener;
+}
 export async function serve(c, { adapters } = {}) {
+  const listener = checkBindings(c);
   if (adapters) {
     requireValue(!c.engine && adapters instanceof Map);
     c = { ...c, adapters };
   }
   if (c.hostname) {
-    return ingress(c, endpoint(c.listen));
+    return ingress(c, listener);
   }
   if (c.engine === 'rust') {
     return nativeForward(c);
   }
   requireValue(!c.engine, 'Use run for VPN engines');
-  const listener = endpoint(c.listen);
   if (listener.type === 'udp') {
     return udpGateway(c, listener);
   }
@@ -484,6 +503,7 @@ async function bindReverse(c) {
 
 // Keep established bindings alive across relay restarts with a bounded retry rate.
 export async function reverse(c) {
+  checkBindings(c);
   let binding = await bindReverse(c);
   const controller = new AbortController();
   const { signal } = controller;
