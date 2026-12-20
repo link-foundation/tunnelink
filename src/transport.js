@@ -26,6 +26,7 @@ export async function take(stream, n) {
   for (;;) {
     const data = stream.read(n);
     if (data) {
+      requireValue(data.length === n, 'Incomplete handshake');
       return data;
     }
     requireValue(
@@ -201,11 +202,11 @@ async function tunnel(stream, hop, to, c) {
     );
   }
   const protocol = new Map([
+    ...(c.adapters ?? []),
     ['http', connectHttp],
     ['https', connectHttp],
     ['socks5', socks],
     ['vless', vless],
-    ...(c.adapters ?? []),
   ]).get(hop.type);
   requireValue(protocol, 'Unsupported hop');
   return (await protocol(stream, hop, to)) ?? stream;

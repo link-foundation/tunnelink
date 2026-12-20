@@ -69,6 +69,8 @@ const gateway = await serve(normalize({ target: 'tcp://127.0.0.1:3000' }));
 // Call gateway.close() during shutdown.
 ```
 
+To add a stream protocol, pass the same `{ adapters }` option to `serve(config, options)` and `testPaths(config, options)`. Use a Map from a new URI scheme to an async function accepting `(stream, hop, next)`. Negotiate the connection to the next endpoint and return a replacement duplex stream or leave the original open. Throw to mark the path unavailable. Connectors are trusted application code and stay out of saved files.
+
 To select Rust, install the executable with `cargo install --locked --path rust -j 1` and use `serve --engine rust` with direct numeric TCP or UDP endpoints. JavaScript owns the CLI, persistence, VPN, encryption and protocol negotiation. The optional Rust engine owns fixed forwarding and CIDR filtering. It refuses nested routes and custom probes. See the [case study](dev/log/issues/7/pulls/8/README.md) for verification and limits.
 
 ## Contributing

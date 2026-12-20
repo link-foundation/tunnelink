@@ -1,6 +1,7 @@
 import { describe, it } from 'test-anywhere';
 import assert from 'node:assert/strict';
 import net from 'node:net';
+import { PassThrough } from 'node:stream';
 import dgram from 'node:dgram';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
@@ -143,6 +144,49 @@ describe('tunnelink configuration', () => {
   });
 });
 describe('native listeners', () => {
+  it('rejects a truncated handshake at EOF', async () => {
+    const input = new PassThrough();
+    input.end(Buffer.from([0]));
+    await assert.rejects(take(input, 2), /Incomplete handshake/);
+  });
+  it('uses the same custom protocol for probes and application traffic', async () => {
+    const server = await echo();
+    const hop = `custom://${local}:${server.address().port}`;
+    const c = normalize({
+      via: [hop],
+      target: 'tcp://origin.invalid:80',
+      listen: await free(),
+    });
+    let calls = 0;
+    const adapters = new Map([
+      [
+        'custom',
+        async (stream, from, to) => {
+          assert.equal(from.type, 'custom');
+          assert.equal(to.host, 'origin.invalid');
+          await exchangeHandshake(stream);
+          calls++;
+        },
+      ],
+    ]);
+    async function exchangeHandshake(stream) {
+      stream.write('ok');
+      assert.equal((await take(stream, 2)).toString(), 'ok');
+    }
+    try {
+      assert.equal((await testPaths(c, { adapters }))[0].ok, true);
+      const gateway = await serve(c, { adapters });
+      try {
+        await exchange(await dial([], endpoint(c.listen), c));
+        assert.ok(calls >= 3);
+        assert.equal(serialize(c, privateData).includes('adapters'), false);
+      } finally {
+        gateway.close();
+      }
+    } finally {
+      server.close();
+    }
+  });
   it('carries real traffic through nested CONNECT and SOCKS with a dead first hop', async () => {
     const server = await echo();
     const target = `tcp://${local}:${server.address().port}`;

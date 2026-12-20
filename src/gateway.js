@@ -232,7 +232,7 @@ function reverseListener(client, c) {
   let server;
   client.on('close', () => server?.close());
   client.on('request', (accept, reject, name, info) => {
-    if (info.bindAddr !== remote.host || info.bindPort !== remote.port) {
+    if (info?.bindAddr !== remote.host || info.bindPort !== remote.port) {
       reject?.();
       return;
     }
@@ -320,7 +320,11 @@ async function sshGateway(c, pool, sockets) {
   );
   return server;
 }
-export async function serve(c) {
+export async function serve(c, { adapters } = {}) {
+  if (adapters) {
+    requireValue(!c.engine && adapters instanceof Map);
+    c = { ...c, adapters };
+  }
   if (c.engine === 'rust') {
     return nativeForward(c);
   }
@@ -345,6 +349,10 @@ export async function serve(c) {
       'Unsupported target'
     );
   }
+  requireValue(
+    listener.type !== 'socks5' || (!listener.user && !listener.password),
+    'Native SOCKS supports no-auth only'
+  );
   const pool = new Pool(c);
   const sockets = new Set();
   const accept = (socket) => {
@@ -361,10 +369,15 @@ export async function serve(c) {
   server.listen(listener.port, listener.host);
   await once(server, 'listening');
   pool.refresh();
+  let closed = false;
   const timer = globalThis.setInterval(() => pool.refresh(), c.interval);
   return {
     pool,
     close() {
+      if (closed) {
+        return;
+      }
+      closed = true;
       globalThis.clearInterval(timer);
       for (const socket of sockets) {
         socket.destroy();

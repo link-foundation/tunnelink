@@ -31,9 +31,11 @@ export const fields = [
   'engine',
   ...lists,
 ];
+// Only static guidance may cross the CLI redaction boundary.
+export class ConfigurationError extends Error {}
 export function requireValue(ok, message = 'Invalid configuration') {
   if (!ok) {
-    throw new Error(message);
+    throw new ConfigurationError(message);
   }
 }
 export function bounded(value, max = 65535) {

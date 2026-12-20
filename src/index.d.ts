@@ -1,9 +1,4 @@
 /**
- * Example module type definitions
- * Replace this with your actual type definitions
- */
-
-/**
  * Adds two numbers
  * @param a - First number
  * @param b - Second number
@@ -76,8 +71,31 @@ export declare function render(
   tool?: string,
   options?: { privateData?: boolean }
 ): string;
-export declare function testPaths(c: Config): Promise<Health[]>;
-export declare function serve(c: Config): Promise<Handle>;
+export interface Endpoint {
+  type: string;
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+  path: string;
+  options: Record<string, string>;
+}
+export type Connector = (
+  stream: import('node:stream').Duplex,
+  hop: Endpoint,
+  next: Endpoint
+) => Promise<import('node:stream').Duplex | void>;
+export interface NativeOptions {
+  adapters?: Map<string, Connector>;
+}
+export declare function testPaths(
+  c: Config,
+  options?: NativeOptions
+): Promise<Health[]>;
+export declare function serve(
+  c: Config,
+  options?: NativeOptions
+): Promise<Handle>;
 export declare function reverse(c: Config): Promise<Handle>;
 export declare function runEngine(c: Config): Promise<Handle>;
 export declare function diagnose(c: Config): Promise<Record<string, unknown>>;

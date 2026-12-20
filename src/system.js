@@ -137,7 +137,11 @@ async function toolProbe(chain, c) {
     await proc.closed;
   }
 }
-export function testPaths(c) {
+export function testPaths(c, { adapters } = {}) {
+  if (adapters) {
+    requireValue(!c.engine && adapters instanceof Map);
+    c = { ...c, adapters };
+  }
   requireValue(c.target || c.probe, 'Supply a probe');
   return new Pool(
     c,

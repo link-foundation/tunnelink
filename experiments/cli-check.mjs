@@ -25,7 +25,7 @@ function run(args, success = true) {
     result.stdout + result.stderr,
     /private.invalid|11111111/
   );
-  return result.stdout;
+  return success ? result.stdout : result.stderr;
 }
 try {
   assert.equal(add(1, 2), 3);
@@ -49,7 +49,7 @@ try {
   assert.match(run(['tui']), /diagnose/);
   assert.match(run(['install']), /Restart=always/);
   assert.match(run(['container']), /REDACTED/);
-  run(['run'], false);
+  assert.match(run(['run'], false), /Supply an HTTP health URL/);
   run(['test'], false);
   run(['reverse'], false);
   run(['serve'], false);
