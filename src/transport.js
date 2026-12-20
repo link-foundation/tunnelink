@@ -219,6 +219,9 @@ export async function login(stream, hop, c) {
   stream.on('close', () => client.end());
   requireValue(hop.options.pin && hop.user, 'SSH requires user and pin');
   const ready = once(client, 'ready');
+  const closed = new Promise((resolve) =>
+    client.once('close', () => resolve(false))
+  );
   client.connect({
     sock: stream,
     username: hop.user,
@@ -230,7 +233,10 @@ export async function login(stream, hop, c) {
       createHash('sha256').update(key).digest('base64').replace(/=+$/, '') ===
       hop.options.pin.replace(/^SHA256:/, ''),
   });
-  await ready;
+  requireValue(
+    await Promise.race([ready, closed]),
+    'SSH session closed before login'
+  );
   return client;
 }
 async function tunnel(stream, hop, to, c) {
@@ -273,7 +279,8 @@ export function credentials(c) {
       .map((key) => [key, readFileSync(c[key])])
   );
 }
-export async function dial(chain, to, c) {
+export async function dial(chain, to, c, signal) {
+  signal?.throwIfAborted();
   const steps = [...chain.map(endpoint), to];
   const first = steps[0];
   const socket = net.connect(first.port, first.host);
@@ -290,6 +297,11 @@ export async function dial(chain, to, c) {
     return stream;
   };
   let stream = watch(socket);
+  if (signal) {
+    const abort = () => socket.destroy(new Error('Connection cancelled'));
+    signal.addEventListener('abort', abort, { once: true });
+    socket.once('close', () => signal.removeEventListener('abort', abort));
+  }
   try {
     await once(socket, 'connect');
     for (const [index, hop] of steps.entries()) {

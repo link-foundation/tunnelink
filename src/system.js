@@ -17,7 +17,7 @@ import ip from 'ipaddr.js';
 import dgram from 'node:dgram';
 import { setTimeout as delay } from 'node:timers/promises';
 import { address, endpoint, requireValue, serialize } from './config.js';
-import { Pool, probe } from './gateway.js';
+import { Pool, probe, testReverse } from './gateway.js';
 import { render, containerArgs } from './adapters.js';
 import { webOrigins } from './sites.js';
 import { singBox } from './vpn.js';
@@ -205,6 +205,9 @@ export function testPaths(c, { adapters } = {}) {
         return { ...result, index };
       })
     );
+  }
+  if (c.reverse && c.via.length) {
+    return new Pool(c, testReverse).refresh();
   }
   requireValue(c.target || c.probe, 'Supply a probe');
   return new Pool(

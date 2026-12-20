@@ -286,5 +286,11 @@
     "status": "complete",
     "evidence": "experiments/client-check.mjs",
     "assertion": "Verified client certificate isolation"
+  },
+  "behavior.relayPaths": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/secure-transport.mjs",
+    "assertion": "Verified nested reverse route tests and active relay path failover"
   }
 }

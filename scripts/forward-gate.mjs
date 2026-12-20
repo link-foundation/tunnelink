@@ -23,6 +23,7 @@ const commands = [
   'run',
 ];
 const behaviors = [
+  'relayPaths',
   'clientPolicy',
   'nestedVLESS',
   'dnsVerification',

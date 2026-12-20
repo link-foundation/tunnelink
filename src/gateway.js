@@ -473,30 +473,56 @@ function createListener(c, listener, pool, accept, sockets) {
   }
   return net.createServer(accept);
 }
-async function bindReverse(c) {
+function reverseEndpoints(c) {
   requireValue(
-    c.via.length === 1 &&
-      c.via[0].length === 1 &&
-      !c.engine &&
-      !c.hostname &&
-      !c.site,
-    'Reverse requires one SSH relay'
+    c.via.length && !c.engine && !c.hostname && !c.site && !c.client,
+    'Reverse requires routes ending in SSH'
   );
-  const hop = endpoint(c.via[0][0]);
+  for (const chain of c.via) {
+    const hop = endpoint(chain.at(-1));
+    requireValue(
+      hop.type === 'ssh' && hop.options.pin && hop.user,
+      'Each reverse route needs a final SSH relay with user and pin'
+    );
+  }
   const remote = endpoint(c.reverse);
   const target = endpoint(c.target);
   requireValue(
-    hop.type === 'ssh' &&
-      ((remote.type === 'tcp' &&
-        ['tcp', 'tls', 'http', 'https'].includes(target.type)) ||
-        (remote.type === 'udp' && target.type === 'udp'))
+    (remote.type === 'tcp' &&
+      ['tcp', 'tls', 'http', 'https'].includes(target.type)) ||
+      (remote.type === 'udp' && target.type === 'udp')
   );
-  const socket = net.connect(hop.port, hop.host);
-  socket.on('error', () => socket.destroy());
-  const client = await login(socket, hop, c).catch((error) => {
-    socket.destroy();
+  return { remote, target };
+}
+
+// Dial the relay through the preceding stream hops. Only an authenticated
+// session selected by bindReverse can request the listening port.
+async function relaySession(chain, c, signal) {
+  const hop = endpoint(chain.at(-1));
+  const stream = await dial(chain.slice(0, -1), hop, c, signal);
+  try {
+    signal?.throwIfAborted();
+    const client = await login(stream, hop, c);
+    const closed = new Promise((resolve) => client.once('close', resolve));
+    return { client, closed, close: () => client.end() };
+  } catch (error) {
+    stream.destroy();
     throw error;
-  });
+  }
+}
+export async function testReverse(chain, c) {
+  checkBindings(c);
+  reverseEndpoints({ ...c, via: [chain] });
+  const session = await relaySession(chain, c);
+  try {
+    await probe([], c);
+  } finally {
+    session.close();
+  }
+}
+
+async function publish(session, c, { remote, target }) {
+  const { client, closed } = session;
   client.on('tcp connection', (info, accept, reject) => {
     if (!net.isIP(info.srcIP) || !allowed(c, info.srcIP)) {
       reject();
@@ -508,27 +534,83 @@ async function bindReverse(c) {
     }
     dial([], target, c).then((out) => bridge(accept(), out), reject);
   });
-  await new Promise((resolve, reject) =>
-    client.forwardIn(bindAddress(remote), remote.port, (err) =>
-      err ? reject(err) : resolve()
-    )
-  ).catch((error) => {
-    client.end();
-    throw error;
-  });
-  return {
-    close: () => client.end(),
-    closed: new Promise((resolve) => client.once('close', resolve)),
+  let timer;
+  try {
+    const bound = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(false), c.timeout);
+      client.forwardIn(bindAddress(remote), remote.port, (err) =>
+        resolve(!err)
+      );
+    });
+    requireValue(
+      await Promise.race([bound, closed.then(() => false)]),
+      'Remote binding refused'
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function relayTrace(index, stage) {
+  if (process.env.TUNNELINK_DEBUG === '1') {
+    console.error('Tunnelink relay route', index, stage);
+  }
+}
+// Race authentication, never publication. If the fastest relay refuses
+// the port, try the next authenticated route before failing the round.
+async function bindReverse(c, endpoints, signal) {
+  signal.throwIfAborted();
+  const pending = new Map();
+  const cancel = () => {
+    for (const controller of pending.keys()) {
+      controller.abort();
+    }
   };
+  signal.addEventListener('abort', cancel, { once: true });
+  for (const [index, chain] of c.via.entries()) {
+    const controller = new AbortController();
+    const attempt = relaySession(chain, c, controller.signal).then(
+      (session) => ({ controller, index, session }),
+      () => ({ controller, index })
+    );
+    pending.set(controller, attempt);
+  }
+  try {
+    while (pending.size) {
+      const { controller, index, session } = await Promise.race(
+        pending.values()
+      );
+      if (session) {
+        try {
+          signal.throwIfAborted();
+          await publish(session, c, endpoints);
+          signal.throwIfAborted();
+          pending.delete(controller);
+          relayTrace(index, 'bound');
+          return session;
+        } catch {
+          session.close();
+        }
+      }
+      relayTrace(index, session ? 'bind failed' : 'login failed');
+      controller.abort();
+      pending.delete(controller);
+      signal.throwIfAborted();
+    }
+    throw new Error('No relay accepted the binding');
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    cancel();
+  }
 }
 
 // Keep established bindings alive across relay restarts with a bounded retry rate.
 export async function reverse(c) {
-  requireValue(!c.client);
   checkBindings(c);
-  let binding = await bindReverse(c);
+  const endpoints = reverseEndpoints(c);
   const controller = new AbortController();
   const { signal } = controller;
+  let binding = await bindReverse(c, endpoints, signal);
   async function maintain() {
     while (!signal.aborted) {
       await binding.closed;
@@ -537,7 +619,7 @@ export async function reverse(c) {
       }
       try {
         await delay(c.interval, undefined, { signal });
-        binding = await bindReverse(c);
+        binding = await bindReverse(c, endpoints, signal);
       } catch {
         continue;
       }
