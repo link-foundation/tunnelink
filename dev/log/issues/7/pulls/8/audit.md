@@ -99,3 +99,9 @@ The combined Xray IP and domain regression in tests/tunnelink.test.js failed wit
 ## Encrypted VPN migration trial
 
 With OpenSSL, sing-box 1.14.10 and Xray 26.11.9 on PATH, run `node experiments/vpn-check.mjs`. The original live nested VLESS tests use unencrypted loopback traffic. A second listener now requires REALITY and the Vision flow. Its TLS handshake server and the HTTP responder both run on loopback. The fixture generates temporary keys in memory. It imports the Xray export into sing-box and the sing-box export into Xray. In each direction the responder received a request. With a different user ID the probe failed and the responder count stayed unchanged. The JavaScript readiness inventory includes the fixture. Both transports still depend on the VPN engines.
+
+## Base branch fetch on e5e2a9a
+
+Five workflows passed. In [Checks and release](https://github.com/link-foundation/tunnelink/actions/runs/50584716901), macOS Deno and Bun failed before runtime setup. Lines 15758–15773 and 15948–15963 of the full workflow log show five credential prompts per job during the independent fetch of main. The pipeline reported the failed test job at line 20605. The initial authenticated checkout succeeded and removed its credentials as configured. Retrying the next fetch anonymously could not resolve the authentication challenge.
+
+All three merge checks now pass the read-only job token only during the PR merge step. The script supplies a repository-specific HTTP header to the fetch command via an environment variable. Nothing is written to Git's credential store. The retry limit, merge simulation and mandatory failure on an unavailable base are unchanged. The new fake Git regression failed with exit 90 before the change. It checks which commands receive credentials, including after a retry. The workflow test verifies permissions and step scope. Run `node --test tests/simulate-fresh-merge.test.js`.
