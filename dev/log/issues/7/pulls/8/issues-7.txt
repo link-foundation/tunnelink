@@ -32,5 +32,3 @@ We also need to support features similar to ngrok, reverse ssh proxies and so on
 So that should be all in one software that is capable of configuration that is similar to most top software products, but using links notation and so on.
 
 So prefer associative solutions and components in all relevant places https://github.com/link-assistant/formal-ai/blob/main/docs/associative-tech-stack.md
-
-
