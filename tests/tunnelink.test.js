@@ -357,7 +357,7 @@ describe('web publishing', () => {
       deny: ['192.0.2.1/32'],
     });
     assert.deepEqual(normalize(readConfig(serialize(c, privateData))), c);
-    assert.doesNotMatch(render(c, 'ngrok'), /app.example.org|192\.0\.2/);
+    assert.doesNotMatch(render(c, 'ngrok'), /app\.example\.org|192\.0\.2/);
     const doc = readConfig(render(c, 'ngrok', privateData), 'yaml');
     assert.equal(doc.version, 3);
     const [entry] = doc.endpoints;
@@ -397,6 +397,37 @@ describe('web publishing', () => {
 });
 
 describe('VPN policy migration', () => {
+  it('preserves WireGuard client paths and rejects incompatible peer settings', () => {
+    const key = Buffer.alloc(32, 7).toString('base64');
+    const peer = `wireguard://192.0.2.1:51820?address=10.77.0.2%2F32&privateKey=${key}&publicKey=${key}&allowedIPs=0.0.0.0%2F0&keepalive=20`;
+    const c = normalize({ via: [link, peer] });
+    const data = JSON.parse(render(c, 'sing-box', privateData));
+    assert.deepEqual(data.endpoints[0].peers[0].allowed_ips, ['0.0.0.0/0']);
+    assert.equal(data.endpoints[0].peers[0].persistent_keepalive_interval, 20);
+    assert.deepEqual(data.route.rules[0], {
+      inbound: ['path-1-0'],
+      action: 'reject',
+    });
+    assert.ok(!render(c, 'sing-box').includes(key));
+    const migrated = normalize(readConfig(JSON.stringify(data)));
+    assert.deepEqual(
+      migrated.via.map(([v]) => endpoint(v).type),
+      ['vless', 'wireguard']
+    );
+    assert.throws(() => render(c, 'xray', privateData));
+    assert.throws(() =>
+      render(normalize({ via: [[peer, link]] }), 'sing-box', privateData)
+    );
+    assert.throws(() =>
+      render(
+        normalize({ via: [peer.replace(key, 'invalid')] }),
+        'sing-box',
+        privateData
+      )
+    );
+    data.endpoints[0].peers.push(data.endpoints[0].peers[0]);
+    assert.throws(() => readConfig(JSON.stringify(data)));
+  });
   it('keeps ordered detours, IPv6, DNS paths and WebSocket host headers', () => {
     const ws = `${
       link.split('?')[0]

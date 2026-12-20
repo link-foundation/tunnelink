@@ -11,6 +11,7 @@ const tun = process.argv.includes('--tun');
 if (tun) {
   prepareNetwork();
 }
+await import('./wireguard-check.mjs');
 const origin = createServer((req, res) => {
   res.writeHead(204);
   res.end();

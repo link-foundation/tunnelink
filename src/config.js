@@ -1,3 +1,4 @@
+import { wireGuardLink } from './wireguard.js';
 import { Parser, escapeReference } from 'links-notation';
 import { parse } from 'yaml';
 import ip from 'ipaddr.js';
@@ -161,9 +162,11 @@ function vlessLink(out, server = out, user = out) {
   }
   return link.href;
 }
-function importPaths(outbounds) {
+function importPaths(outbounds, endpoints = []) {
   const links = new Map();
-  const candidates = [];
+  const candidates = endpoints
+    .filter((e) => e.type === 'wireguard')
+    .map((e) => ({ tag: e.tag, link: wireGuardLink(e) }));
   for (const out of outbounds) {
     if (out.protocol === 'vless') {
       for (const server of out.settings.vnext) {
@@ -187,7 +190,14 @@ function importPaths(outbounds) {
   const parents = new Set(candidates.map((o) => o.detour).filter(Boolean));
   const visited = new Set();
   const via = [];
-  for (const leaf of candidates.filter((o) => !parents.has(o.tag))) {
+  const leaves = candidates.filter((o) => !parents.has(o.tag));
+  const order = outbounds.find(
+    (o) => o.type === 'urltest' && o.tag === 'pool'
+  )?.outbounds;
+  if (order) {
+    leaves.sort((a, b) => order.indexOf(a.tag) - order.indexOf(b.tag));
+  }
+  for (const leaf of leaves) {
     const chain = [];
     const seen = new Set();
     let current = leaf;
@@ -205,7 +215,7 @@ function importPaths(outbounds) {
     via.push(chain.reverse());
   }
   requireValue(visited.size === candidates.length, 'Cyclic VLESS detour');
-  requireValue(via.length, 'No VLESS outbound');
+  requireValue(via.length, 'No VLESS or WireGuard path');
   return via;
 }
 
@@ -219,7 +229,7 @@ function importDNS(server) {
   return `${server.type}://${address(server.server)}:${port}${server.path ?? ''}`;
 }
 function importTool(data, sources) {
-  const via = importPaths(data.outbounds);
+  const via = importPaths(data.outbounds ?? [], data.endpoints);
   const dns = data.dns?.servers?.[0];
   const result = { via, direct: [], domains: [] };
   if (dns) {
@@ -320,17 +330,14 @@ export function readConfig(text, format = 'lenv', sources = new Map()) {
   }
   if (
     sources.size ||
-    format === 'yaml' ||
-    format === 'yml' ||
-    format === 'json' ||
+    ['yaml', 'yml', 'json'].includes(format) ||
     input.startsWith('{')
   ) {
     const data = parse(input, { maxAliasCount: 10 });
-    requireValue(
-      !sources.size || data?.outbounds,
-      'Rule sets require a VPN profile'
-    );
-    return data.outbounds ? importTool(data, sources) : data;
+    const profile =
+      data?.outbounds || data?.endpoints?.some?.((e) => e.type === 'wireguard');
+    requireValue(!sources.size || profile, 'Rule sets require a VPN profile');
+    return profile ? importTool(data, sources) : data;
   }
   return fromLinks(input);
 }

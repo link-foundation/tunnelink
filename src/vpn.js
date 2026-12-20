@@ -4,6 +4,7 @@ import { URL } from 'node:url';
 import { isIP } from 'node:net';
 import ip from 'ipaddr.js';
 import { address, endpoint, requireValue } from './config.js';
+import { wireGuard } from './wireguard.js';
 import { uuid } from './transport.js';
 
 function bundle(name) {
@@ -143,11 +144,18 @@ function resolver(c) {
 }
 export function singBox(c, { tun = true } = {}) {
   const outbounds = [];
+  const endpoints = [];
   const tags = c.via.map((chain, i) => {
     let previous;
     for (const [j, value] of chain.entries()) {
       const tag = `path-${i}-${j}`;
-      outbounds.push(outbound(value, tag, previous));
+      const hop = endpoint(value);
+      if (hop.type === 'wireguard') {
+        requireValue(chain.length === 1, 'Use one WireGuard peer per path');
+        endpoints.push(wireGuard(hop, tag));
+      } else {
+        outbounds.push(outbound(value, tag, previous));
+      }
       previous = tag;
     }
     return previous;
@@ -179,16 +187,20 @@ export function singBox(c, { tun = true } = {}) {
   };
   return {
     inbounds: [inbound],
+    endpoints: endpoints.length ? endpoints : undefined,
     outbounds: [...outbounds, pool, { type: 'direct', tag: 'direct' }],
     dns: {
       servers: [resolver(c)],
       strategy: c.ipv6 ? 'prefer_ipv4' : 'ipv4_only',
     },
     route: {
-      auto_detect_interface: true,
+      auto_detect_interface: tun,
       final: 'pool',
       rule_set: rules.length ? [{ type: 'inline', tag: 'local', rules }] : [],
       rules: [
+        ...(endpoints.length
+          ? [{ inbound: endpoints.map((ep) => ep.tag), action: 'reject' }]
+          : []),
         { action: 'sniff' },
         { protocol: 'dns', action: 'hijack-dns' },
         ...(rules.length ? [{ rule_set: 'local', outbound: 'direct' }] : []),

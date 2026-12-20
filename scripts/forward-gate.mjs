@@ -30,6 +30,7 @@ const behaviors = [
   'reverseUDP',
   'streamRefusal',
   'ruleFiles',
+  'wireguard',
 ];
 const native = ['tcp', 'udp', 'cidr', 'refusal', 'shutdown'];
 const files = [
@@ -40,6 +41,7 @@ const files = [
   'src/ingress.js',
   'src/reverse-udp.js',
   'src/rule-files.js',
+  'src/wireguard.js',
   'src/index.d.ts',
   'src/transport.js',
   'src/forward.js',
@@ -60,6 +62,7 @@ const files = [
   'experiments/service-check.mjs',
   'experiments/linux-check.sh',
   'experiments/vpn-check.mjs',
+  'experiments/wireguard-check.mjs',
   'experiments/routing-check.mjs',
   'scripts/forward-gate.mjs',
 ];
