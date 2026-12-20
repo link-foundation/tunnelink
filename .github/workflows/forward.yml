@@ -33,7 +33,6 @@ jobs:
       translation-command: node scripts/forward-gate.mjs --check
 
   rust-forward:
-    name: Rust lint, test and build (${{ matrix.os }})
     needs: [javascript-first]
     if: needs.javascript-first.result == 'success'
     strategy:
@@ -65,5 +64,5 @@ jobs:
       - name: Check native forwarding against JavaScript observations
         shell: bash
         run: |
-          npm ci --ignore-scripts
+          bash scripts/run-with-budget-warning.sh 120 "Forwarding dependencies" npm ci --ignore-scripts
           PATH="$PWD/rust/target/release:$PATH" node experiments/forward-check.mjs --rust

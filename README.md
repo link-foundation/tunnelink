@@ -84,6 +84,10 @@ Quick steps:
 5. Commit your changes (pre-commit hooks will run automatically)
 6. Push and create a Pull Request
 
+### Auto-regenerated preview screenshots
+
+Pushes to main refresh the example app screenshots. Run `npm run example:web:preview-images` to [regenerate them locally](docs/pipeline.md#auto-regenerated-preview-screenshots).
+
 ## Best Practices
 
 Tunnelink follows CI/CD best practices for AI-driven development. See [BEST-PRACTICES.md](docs/BEST-PRACTICES.md) for details on:

@@ -34,7 +34,8 @@ function createPrettierBins(dependencies) {
   );
   writeFileSync(
     join(bin, 'prettier.cmd'),
-    '@echo off\r\nnode "%~dp0..\\prettier\\bin\\prettier.cjs" %*\r\n'
+    // npm may invoke the shim through cmd with the fixture as its base.
+    `@echo off\r\nnode "${join(dependencies, 'prettier/bin/prettier.cjs')}" %*\r\n`
   );
 }
 
