@@ -15,7 +15,12 @@ curl --fail --silent --show-error --location --retry 3 -o xray.zip \
 echo 'b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82  xray.zip' | sha256sum --check
 unzip -q xray.zip xray
 chmod +x xray
+curl --fail --silent --show-error --location --retry 3 -o caddy.tgz \
+  https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.tar.gz
+echo '5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb  caddy.tgz' | sha256sum --check
+tar -xzf caddy.tgz caddy
 cd - >/dev/null
+PATH="$root:$PATH" node experiments/sites-check.mjs --caddy
 PATH="$root:$PATH" node experiments/cli-check.mjs --binary-rules
 node experiments/service-check.mjs --systemd
 # The separate mount hides the host resolver bus. No public traffic is possible.

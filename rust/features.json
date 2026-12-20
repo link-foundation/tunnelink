@@ -244,5 +244,17 @@
     "status": "complete",
     "evidence": "tests/tunnelink.test.js",
     "assertion": "refuses credentials on ports"
+  },
+  "behavior.sites": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/sites-check.mjs",
+    "assertion": "Verified shared port"
+  },
+  "behavior.caddy": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/sites-check.mjs",
+    "assertion": "Verified automatic private certificates"
   }
 }

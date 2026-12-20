@@ -24,6 +24,7 @@ export declare const delay: (ms: number) => Promise<void>;
 export interface Config {
   listen: string;
   hostname?: string;
+  site?: [string, string][];
   target?: string;
   probe?: string;
   via: string[][];
@@ -62,6 +63,7 @@ export interface Handle {
   close(): void;
   closed?: Promise<unknown>;
   pool?: Pool;
+  reload?(c: Config): void;
 }
 export declare function readConfig(
   text: string,

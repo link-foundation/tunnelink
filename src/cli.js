@@ -1,5 +1,11 @@
 import { parseArgs } from 'node:util';
-import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import {
+  readFileSync,
+  existsSync,
+  writeFileSync,
+  watchFile,
+  unwatchFile,
+} from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import {
   fields,
@@ -28,6 +34,7 @@ const help = {
     'serve starts a native listener. TCP and UDP forward to target. TLS uses cert and key. HTTPS and HTTP accept CONNECT. SOCKS5, SSH and VLESS accept only configured destinations. SOCKS5 username and password are optional and require a protected network.',
   hostname:
     'serve --hostname app.example.org --listen http://127.0.0.1:8080 --target http://127.0.0.1:3000 publishes one HTTP origin, including WebSocket upgrades. Use HTTPS with cert and key for Basic authentication. Point target at a loopback reverse SSH bind for a remote app. export ngrok writes v3 HTTPS endpoints with allow and deny policy.',
+  site: 'Repeat --site HOST,ORIGIN to share a web listener. Each .lenv site row pairs a hostname with an HTTP(S) origin. serve --watch --config FILE reloads web routes and access rules. Use export caddy for automatic HTTPS or caddy-local for private certificates.',
   via: 'Repeat --via for parallel paths. Separate nested hops with commas. A .lenv via link lists hops in order. A successful end-to-end probe enables each path. Failed paths are penalized.',
   firewall:
     'Firewall allow and deny are source CIDR lists. Deny wins. Default loopback only. destinations are explicit TCP URLs for proxy requests. Add a ca to TLS listeners for mutual authentication.',
@@ -40,7 +47,7 @@ const help = {
   test: 'test probes each configured path. diagnose checks interfaces, resolver, routing, service, privileges and ports. --engine sing-box or xray tests via ephemeral loopback proxies.',
   dns: 'diagnose --dnsCheck NAME --dnsExpected IP checks a controlled DNS record. Default is the system resolver. Supply --dnsResolver udp://IP:PORT to test a specific resolver.',
   export:
-    'export TOOL --output FILE writes private lenv, yaml, json, xml, nginx, traefik, iptables, ssh, docker, ngrok, sing-box or xray. Console output is always redacted. migrate --output FILE saves private .lenv.',
+    'export TOOL --output FILE writes private lenv, yaml, json, xml, nginx, traefik, iptables, ssh, docker, ngrok, caddy, caddy-local, sing-box or xray. Console output is always redacted. migrate --output FILE saves private .lenv.',
   rules:
     'migrate --config profile.json --rule-set TAG=FILE --output private.lenv imports an explicitly supplied direct rule set. Repeat for more tags. JSON source works with any extension. Compiled SRS needs sing-box on PATH.',
   install:
@@ -62,7 +69,7 @@ export function options(argv) {
     ])
   );
   schema['rule-set'] = { type: 'string', multiple: true };
-  for (const name of ['apply', 'help', 'explain']) {
+  for (const name of ['apply', 'help', 'explain', 'watch']) {
     schema[name] = { type: 'boolean' };
   }
   const { positionals, values } = parseArgs({
@@ -74,6 +81,7 @@ export function options(argv) {
     config,
     output,
     apply,
+    watch,
     help: usage,
     explain: docs,
     'rule-set': rules,
@@ -87,6 +95,10 @@ export function options(argv) {
     !rules || (cmd === 'migrate' && config),
     'Use --rule-set with migrate --config'
   );
+  requireValue(
+    !watch || (cmd === 'serve' && config),
+    'Use --watch with serve --config'
+  );
   const file = config ?? '.lenv';
   const base =
     config || existsSync(file)
@@ -96,13 +108,26 @@ export function options(argv) {
           ruleFiles(rules)
         )
       : {};
+  parseHops(opts, arg);
+  return {
+    cmd,
+    arg,
+    output,
+    apply,
+    watch: watch ? { file, argv } : undefined,
+    c: normalize({ ...base, ...opts }),
+  };
+}
+function parseHops(opts, arg) {
+  if (opts.site) {
+    opts.site = opts.site.map((value) => value.split(','));
+  }
   if (opts.via) {
     opts.via = opts.via.map((value) => value.split(','));
   }
   if (arg?.startsWith('vless://')) {
     opts.via = [arg];
   }
-  return { cmd, arg, output, apply, c: normalize({ ...base, ...opts }) };
 }
 async function menu(c) {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -148,10 +173,39 @@ async function startContainer(c) {
     throw error;
   }
 }
-function execute({ cmd, arg, output, apply, c }) {
+async function watchSites(c, { file, argv }) {
+  requireValue(c.hostname || c.site, 'Watch requires hostname routing');
+  const handle = await serve(c);
+  const update = () => {
+    try {
+      handle.reload(options(argv).c);
+      console.error('Reloaded web routes');
+    } catch {
+      console.error('Invalid web update. Keeping previous routes');
+    }
+  };
+  watchFile(file, { interval: 1000 }, update);
+  return {
+    close() {
+      unwatchFile(file, update);
+      handle.close();
+    },
+  };
+}
+function exportFile(c, cmd, arg, output) {
+  const value = render(c, cmd === 'migrate' ? 'lenv' : arg, {
+    privateData: Boolean(output),
+  });
+  if (!output) {
+    return value;
+  }
+  writeFileSync(output, value, { mode: 0o600, flag: 'wx' });
+  return 'Saved private configuration';
+}
+function execute({ cmd, arg, output, apply, c, watch }) {
   switch (cmd) {
     case 'serve':
-      return serve(c);
+      return watch ? watchSites(c, watch) : serve(c);
     case 'reverse':
       return reverse(c);
     case 'run':
@@ -167,16 +221,8 @@ function execute({ cmd, arg, output, apply, c }) {
     case 'tui':
       return menu(c);
     case 'migrate':
-    case 'export': {
-      const value = render(c, cmd === 'migrate' ? 'lenv' : arg, {
-        privateData: Boolean(output),
-      });
-      if (!output) {
-        return value;
-      }
-      writeFileSync(output, value, { mode: 0o600, flag: 'wx' });
-      return 'Saved private configuration';
-    }
+    case 'export':
+      return exportFile(c, cmd, arg, output);
     default:
       throw new Error('Unknown command');
   }

@@ -19,6 +19,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { address, endpoint, requireValue, serialize } from './config.js';
 import { Pool, probe } from './gateway.js';
 import { render, containerArgs } from './adapters.js';
+import { webOrigins } from './sites.js';
 import { singBox } from './vpn.js';
 
 function check(file, args, input) {
@@ -187,6 +188,23 @@ export function testPaths(c, { adapters } = {}) {
   if (adapters) {
     requireValue(!c.engine && adapters instanceof Map);
     c = { ...c, adapters };
+  }
+  if (c.hostname || c.site) {
+    const targets = [...webOrigins(c, endpoint(c.listen)).values()];
+    return Promise.all(
+      targets.map(async ({ host, port, type }, index) => {
+        const target = `${type}://${address(host)}:${port}/`;
+        const pool = new Pool({
+          ...c,
+          target,
+          key: undefined,
+          cert: undefined,
+          ca: undefined,
+        });
+        const [result] = await pool.refresh();
+        return { ...result, index };
+      })
+    );
   }
   requireValue(c.target || c.probe, 'Supply a probe');
   return new Pool(

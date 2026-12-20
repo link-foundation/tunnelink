@@ -9,6 +9,7 @@ export const lists = [
   'allow',
   'deny',
   'via',
+  'site',
   'direct',
   'domains',
   'destinations',
@@ -110,7 +111,9 @@ function fromLinks(text) {
     );
     const entries = values.map((v) => v.id);
     if (lists.includes(id)) {
-      (data[id] ??= []).push(...(id === 'via' ? [entries] : entries));
+      (data[id] ??= []).push(
+        ...(id === 'via' || id === 'site' ? [entries] : entries)
+      );
     } else {
       requireValue(
         !Object.hasOwn(data, id) && entries.length === 1,
@@ -341,6 +344,17 @@ export function readConfig(text, format = 'lenv', sources = new Map()) {
   }
   return fromLinks(input);
 }
+export function webName(name) {
+  requireValue(
+    typeof name === 'string' &&
+      name.length <= 253 &&
+      name
+        .split('.')
+        .every((part) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part)),
+    'Use a hostname without a port'
+  );
+  return name.toLowerCase();
+}
 export function normalize(data = {}) {
   const c = {
     listen: 'tcp://127.0.0.1:8080',
@@ -371,12 +385,25 @@ export function normalize(data = {}) {
     'Unknown engine'
   );
   if (c.hostname !== undefined) {
+    c.hostname = webName(c.hostname);
+  }
+  if (c.site) {
+    const seen = new Set([c.hostname]);
     requireValue(
-      typeof c.hostname === 'string' &&
-        /^[a-z0-9][a-z0-9.-]*$/i.test(c.hostname),
-      'Use a hostname without a port'
+      c.site.length && (!c.target || c.hostname),
+      'Use a hostname with the default web target'
     );
-    c.hostname = c.hostname.toLowerCase();
+    c.site = c.site.map((row) => {
+      requireValue(
+        Array.isArray(row) && row.length === 2,
+        'Supply a hostname and origin for each site'
+      );
+      const name = webName(row[0]);
+      requireValue(!seen.has(name), 'Duplicate hostname');
+      seen.add(name);
+      endpoint(row[1]);
+      return [name, row[1]];
+    });
   }
   requireValue(c.allow.length, 'Allowlist cannot be empty');
   c.timeout = bounded(c.timeout, 120000);
@@ -407,7 +434,7 @@ export function normalize(data = {}) {
 export function serialize(c, { privateData = false } = {}) {
   const lines = [];
   for (const [key, value] of Object.entries(c)) {
-    const rows = key === 'via' ? value : [value];
+    const rows = key === 'via' || key === 'site' ? value : [value];
     for (const row of rows) {
       if (Array.isArray(row) && !row.length) {
         continue;

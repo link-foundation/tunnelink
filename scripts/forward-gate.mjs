@@ -22,6 +22,8 @@ const commands = [
   'run',
 ];
 const behaviors = [
+  'sites',
+  'caddy',
   'ingress',
   'ngrok',
   'reconnect',
@@ -41,6 +43,7 @@ const files = [
   'src/tunnelink.js',
   'src/gateway.js',
   'src/ingress.js',
+  'src/sites.js',
   'src/reverse-udp.js',
   'src/rule-files.js',
   'src/wireguard.js',
@@ -61,6 +64,7 @@ const files = [
   'experiments/forward-check.mjs',
   'experiments/cli-check.mjs',
   'experiments/secure-transport.mjs',
+  'experiments/sites-check.mjs',
   'experiments/service-check.mjs',
   'experiments/linux-check.sh',
   'experiments/vpn-check.mjs',

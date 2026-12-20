@@ -7,6 +7,7 @@ import {
   requireValue,
   serialize,
 } from './config.js';
+import { caddy, managedSites } from './sites.js';
 import { singBox, xray } from './vpn.js';
 
 function authority(ep) {
@@ -16,43 +17,27 @@ function safe(path) {
   requireValue(/^[\w./-]+$/.test(path) && path, 'Unsafe path');
   return path;
 }
-function ngrok(c, l, t) {
-  requireValue(
-    c.hostname &&
-      l.type === 'https' &&
-      !l.user &&
-      !c.key &&
-      !c.cert &&
-      !c.ca &&
-      !c.via.length &&
-      !c.reverse &&
-      ['http', 'https'].includes(t.type) &&
-      !t.user &&
-      t.path === '/',
-    'ngrok needs hostname, HTTPS and a fixed web origin without local authentication or certificates'
-  );
+function ngrok(c, l) {
   return stringify({
     version: 3,
     agent: { web_addr: false },
-    endpoints: [
-      {
-        name: 'tunnelink',
-        url: `https://${c.hostname}`,
-        upstream: { url: `${t.type}://${authority(t)}` },
-        traffic_policy: {
-          on_http_request: [
-            {
-              actions: [
-                {
-                  type: 'restrict-ips',
-                  config: { enforce: true, allow: c.allow, deny: c.deny },
-                },
-              ],
-            },
-          ],
-        },
+    endpoints: managedSites(c, l).map(({ name, url }, index) => ({
+      name: index ? `tunnelink-${index}` : 'tunnelink',
+      url: `https://${name}`,
+      upstream: { url },
+      traffic_policy: {
+        on_http_request: [
+          {
+            actions: [
+              {
+                type: 'restrict-ips',
+                config: { enforce: true, allow: c.allow, deny: c.deny },
+              },
+            ],
+          },
+        ],
       },
-    ],
+    })),
   });
 }
 function nginx(c, l, t) {
@@ -186,10 +171,14 @@ function xml(c) {
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;');
+  const nested = (key, row) =>
+    key === 'site'
+      ? `<hostname>${escape(row[0])}</hostname><target>${escape(row[1])}</target>`
+      : row.map((v) => `<hop>${escape(v)}</hop>`).join('');
   const values = Object.entries(c).flatMap(([key, value]) =>
     (Array.isArray(value) ? value : [value]).map(
       (item) =>
-        `  <${key}>${Array.isArray(item) ? item.map((v) => `<hop>${escape(v)}</hop>`).join('') : escape(item)}</${key}>`
+        `  <${key}>${Array.isArray(item) ? nested(key, item) : escape(item)}</${key}>`
     )
   );
   return `<tunnelink>\n${values.join('\n')}\n</tunnelink>\n`;
@@ -216,6 +205,8 @@ export function render(c, tool = 'lenv', { privateData = false } = {}) {
   const t = c.target ? endpoint(c.target) : null;
   const adapters = new Map([
     ['ngrok', ngrok],
+    ['caddy', (v, listen) => caddy(v, listen)],
+    ['caddy-local', (v, listen) => caddy(v, listen, true)],
     ['nginx', nginx],
     ['traefik', traefik],
     ['ssh', ssh],
@@ -232,7 +223,16 @@ export function render(c, tool = 'lenv', { privateData = false } = {}) {
     return serialize(c);
   }
   requireValue(
-    !c.hostname || !['nginx', 'traefik', 'ssh'].includes(tool),
+    !(c.hostname || c.site) ||
+      [
+        'xml',
+        'json',
+        'yaml',
+        'iptables',
+        'ngrok',
+        'caddy',
+        'caddy-local',
+      ].includes(tool),
     'Stream adapters cannot enforce hostname routing'
   );
   validateStream(tool, c, l, t);

@@ -391,7 +391,7 @@ export async function serve(c, { adapters } = {}) {
     requireValue(!c.engine && adapters instanceof Map);
     c = { ...c, adapters };
   }
-  if (c.hostname) {
+  if (c.hostname || c.site) {
     return ingress(c, listener);
   }
   if (c.engine === 'rust') {
@@ -458,7 +458,11 @@ function createListener(c, listener, pool, accept, sockets) {
 }
 async function bindReverse(c) {
   requireValue(
-    c.via.length === 1 && c.via[0].length === 1 && !c.engine && !c.hostname,
+    c.via.length === 1 &&
+      c.via[0].length === 1 &&
+      !c.engine &&
+      !c.hostname &&
+      !c.site,
     'Reverse requires one SSH relay'
   );
   const hop = endpoint(c.via[0][0]);

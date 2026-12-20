@@ -1,7 +1,8 @@
 import http from 'node:http';
 import https from 'node:https';
 import { once } from 'node:events';
-import { address, allowed, endpoint, requireValue } from './config.js';
+import { address, allowed, normalize, requireValue } from './config.js';
+import { webOrigins } from './sites.js';
 import { credentials, equal } from './transport.js';
 
 // Strip hop-specific fields in both directions. Never trust a client's
@@ -26,12 +27,11 @@ function filtered(headers) {
     Object.entries(headers).filter(([key]) => !remove.has(key))
   );
 }
-function status(req, c, listen) {
+function status(req, c, listen, origin) {
   if (!allowed(c, req.socket.remoteAddress)) {
     return 403;
   }
-  const host = req.headers.host?.toLowerCase();
-  if (host !== c.hostname && host !== `${c.hostname}:${listen.port}`) {
+  if (!origin) {
     return 421;
   }
   if (!req.url.startsWith('/') || req.url.startsWith('//')) {
@@ -101,20 +101,11 @@ function upgrade(socket, head, response, upstream, data) {
   socket.pipe(upstream).pipe(socket);
 }
 
-function validateOrigin(c, listen) {
-  const origin = endpoint(c.target);
-  requireValue(
-    ['http', 'https'].includes(listen.type) &&
-      ['http', 'https'].includes(origin.type) &&
-      origin.path === '/' &&
-      !origin.user &&
-      !origin.password &&
-      !c.via.length &&
-      !c.engine &&
-      !c.probe &&
-      !c.reverse,
-    'Use a fixed HTTP(S) origin for hostname routing'
-  );
+function routes(c, listen) {
+  const map = webOrigins(c, listen);
+  for (const [name, origin] of [...map]) {
+    map.set(`${name}:${listen.port}`, origin);
+  }
   const secure = listen.type === 'https';
   requireValue(
     secure || ![c.ca, c.cert, c.key].some(Boolean),
@@ -125,10 +116,10 @@ function validateOrigin(c, listen) {
     !listen.user || (secure && listen.password),
     'Use HTTPS and a password for access control'
   );
-  return origin;
+  return map;
 }
 export async function ingress(c, listen) {
-  const origin = validateOrigin(c, listen);
+  let origins = routes(c, listen);
   const secure = listen.type === 'https';
   const server = secure
     ? https.createServer({
@@ -165,7 +156,8 @@ export async function ingress(c, listen) {
         res.writeHead(code, { connection: 'close' }).end();
       }
     };
-    const refusal = status(req, c, listen);
+    const origin = origins.get(req.headers.host?.toLowerCase());
+    const refusal = status(req, c, listen, origin);
     if (refusal) {
       return fail(refusal);
     }
@@ -217,6 +209,20 @@ export async function ingress(c, listen) {
   server.listen(listen.port, listen.host);
   await once(server, 'listening');
   return {
+    reload(input) {
+      const next = normalize(input);
+      requireValue(
+        ['listen', 'ca', 'key', 'cert'].every((key) => c[key] === next[key]),
+        'Restart to change the listener or TLS settings'
+      );
+      const updated = routes(next, listen);
+      origins = updated;
+      c = next;
+      // Revoke open upgrades and keep-alive connections under the previous policy.
+      for (const socket of sockets) {
+        socket.destroy();
+      }
+    },
     close() {
       server.close();
       for (const socket of sockets) {

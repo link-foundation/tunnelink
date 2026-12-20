@@ -421,6 +421,66 @@ describe('web publishing', () => {
     assert.throws(() => render(c, 'unknown'));
     assert.throws(() => normalize({ listen: 'https://:password@localhost' }));
   });
+});
+describe('web routing', () => {
+  it('keeps site pairs across flags, native storage and managed HTTPS exports', () => {
+    const { c } = options([
+      'serve',
+      '--listen',
+      'https://127.0.0.1:8443',
+      '--site',
+      'A.example.org,http://127.0.0.1:3000',
+      '--site',
+      'b.example.org,https://[::1]:4000',
+      '--deny',
+      '127.0.0.2/32',
+    ]);
+    assert.equal(c.site[0][0], 'a.example.org');
+    for (const format of ['lenv', 'yaml', 'json']) {
+      assert.deepEqual(
+        normalize(readConfig(render(c, format, privateData), format)),
+        c
+      );
+    }
+    assert.ok(
+      render(c, 'xml', privateData).includes(
+        '<site><hostname>a.example.org</hostname><target>http://127.0.0.1:3000</target></site>'
+      )
+    );
+    const agent = readConfig(render(c, 'ngrok', privateData), 'yaml');
+    assert.deepEqual(
+      agent.endpoints.map((e) => [e.url, e.upstream.url]),
+      c.site.map(([host, url]) => [`https://${host}`, url])
+    );
+    const out = render(c, 'caddy-local', privateData);
+    assert.ok(
+      out.includes('local_certs') && out.includes('skip_install_trust')
+    );
+    assert.ok(
+      out.indexOf('respond @blocked 403') >= 0 &&
+        out.indexOf('respond @blocked 403') <
+          out.indexOf('reverse_proxy @trusted')
+    );
+    assert.ok(!render(c, 'caddy', privateData).includes('local_certs'));
+    assert.ok(!render(c, 'caddy-local').includes('example.org'));
+    for (const site of [
+      [],
+      [[]],
+      [...c.site, ['A.EXAMPLE.ORG', c.site[0][1]]],
+      [['a..org', c.site[0][1]]],
+    ]) {
+      assert.throws(() => normalize({ ...c, site }));
+    }
+    for (const extra of [
+      { cert: 'cert.pem' },
+      { via: [['ssh://example.org']] },
+      { site: [['a', 'http://user:pass@localhost']] },
+      { site: [['a', 'https://localhost/path']] },
+    ]) {
+      assert.throws(() => render({ ...c, ...extra }, 'caddy', privateData));
+    }
+    assert.throws(() => options(['serve', '--watch']));
+  });
   it('rejects unauthorized sources before dialing a web origin', async () => {
     const listen = await free('http');
     const c = normalize({
