@@ -1,385 +1,152 @@
-# js-ai-driven-development-pipeline-template
+# Tunnelink
 
-A comprehensive template for AI-driven JavaScript/TypeScript development with full CI/CD pipeline support.
-
-This repository publishes the real test package
-`@link-foundation/example-package-name` so the template release pipeline is
-validated end to end with npm trusted publishing.
-
-## Features
-
-- **Multi-runtime support**: Works with Bun, Node.js, and Deno
-- **Universal testing**: Uses [test-anywhere](https://github.com/link-foundation/test-anywhere) for cross-runtime tests
-- **Automated releases**: Changesets-based versioning with GitHub Actions
-- **Optional Docker Hub publishing**: Docker images can be published after the matching npm version is visible
-- **Universal app example**: React UI for the package API with GitHub Pages, Electron, and Capacitor build paths
-- **Code quality**: ESLint + Prettier with pre-commit hooks via Husky
-- **Package manager agnostic**: Works with bun, npm, yarn, pnpm, and deno
-- **Broken link checks**: Automated link validation with [lychee](https://github.com/lycheeverse/lychee-action) and Web Archive fallback suggestions
+Define a gateway in Links Notation, try each configured route and forward traffic over working paths. Run the native listener under Bun or Node, use the Rust forwarder for direct TCP or UDP, or export configuration for existing tools.
 
 ## Quick Start
 
-### Using This Template
+With Node 24, npm and Bun installed, run the following from the checkout. The example expects a service on loopback port 3000. Use only endpoints you control or have permission to test.
 
-1. Click "Use this template" on GitHub to create a new repository
-2. Clone your new repository
-3. Update `package.json` with your package name and description
-4. Install dependencies: `bun install`
-5. Start developing!
-
-### Development
-
-```bash
-# Install dependencies
-bun install
-
-# Run tests
-bun test --timeout 30000
-
-# Or with other runtimes:
-npm test
-deno test -A --parallel
-
-# Lint code
-bun run lint
-
-# Format code
-bun run format
-
-# Check all (lint + format + file size)
-bun run check
-
-# Build the universal React example app
-npm install --prefix examples/universal-app
-npm run example:web:build
-npm run example:desktop:package
-
-# Try the CLI locally
-node bin/example-package-name.js add 2 3
+```sh
+npm ci
+bun bin/tunnelink.js docs
+bun bin/tunnelink.js diagnose --config examples/loopback.lenv
+bun bin/tunnelink.js test --config examples/loopback.lenv
+bun bin/tunnelink.js serve --config examples/loopback.lenv
 ```
 
-## Project Structure
-
-```
-.
-├── .changeset/           # Changeset configuration
-├── .github/workflows/    # GitHub Actions CI/CD
-├── .husky/               # Git hooks (pre-commit)
-├── examples/             # Usage examples
-│   └── universal-app/    # React + GitHub Pages + Electron + Capacitor app
-├── scripts/              # Build and release scripts
-├── src/                  # Source code
-│   ├── index.js          # Main entry point
-│   └── index.d.ts        # TypeScript definitions
-├── tests/                # Test files
-├── .eslintrc.js          # ESLint configuration
-├── .prettierrc           # Prettier configuration
-├── bunfig.toml           # Bun configuration
-├── deno.json             # Deno configuration
-└── package.json          # Node.js package manifest
-```
-
-## Design Choices
-
-### Multi-Runtime Support
-
-This template is designed to work seamlessly with all major JavaScript runtimes:
-
-- **Bun**: Primary runtime with highest performance, uses native test support (`bun test`)
-- **Node.js**: Alternative runtime, uses built-in test runner (`node --test`)
-- **Deno**: Secure runtime with built-in TypeScript support (`deno test`)
-
-The [test-anywhere](https://github.com/link-foundation/test-anywhere) framework provides a unified testing API that works identically across all runtimes.
-
-### Package Manager Agnostic
-
-While `package.json` is the source of truth for dependencies, the template supports:
-
-- **bun**: Primary choice, uses `bun.lockb`
-- **npm**: Uses `package-lock.json`
-- **yarn**: Uses `yarn.lock`
-- **pnpm**: Uses `pnpm-lock.yaml`
-- **deno**: Uses `deno.json` for configuration
-
-Note: `package-lock.json` is not committed by default to allow any package manager.
-
-### Universal App Example
-
-The template includes `examples/universal-app`, a Vite React app that imports
-`add` and `multiply` from `src/index.js` and renders a visual calculator UI.
-The same static build is used by:
-
-- GitHub Pages (`npm run example:web:build`)
-- Electron desktop packaging (`npm run example:desktop:package`)
-- Capacitor Android/iOS sync (`npm run example:mobile:sync`)
-
-The example app has its own `package.json` and lockfile so template users can
-opt into the frontend stack without adding React, Electron, or Capacitor to the
-library package itself.
-
-See [examples/universal-app/README.md](examples/universal-app/README.md) for
-local web, desktop, Android, and iOS testing instructions.
-
-### Code Quality
-
-- **ESLint**: Configured with recommended rules + Prettier integration
-- **Prettier**: Consistent code formatting
-- **Husky + lint-staged**: Pre-commit hooks ensure code quality
-- **File size limit**: Files must stay under 1500 lines for maintainability (enforced via ESLint and CI)
-
-### Release Workflow
-
-The release workflow uses [Changesets](https://github.com/changesets/changesets) for version management:
-
-1. **Creating a changeset**: Run `bun run changeset` to document changes
-2. **PR validation**: CI checks for valid changeset in each PR
-3. **Automated versioning**: Merging to `main` triggers version bump
-4. **npm publishing**: Automated via OIDC trusted publishing (no tokens needed)
-5. **Optional Docker Hub publishing**: When configured, waits for the exact npm version and tags the Docker image with that version
-6. **GitHub releases**: Auto-created with formatted release notes
-
-> **First release of a brand-new package**: OIDC trusted publishing cannot
-> create a package that does not exist yet (the first publish fails with
-> `E404`, because a trusted publisher can only be configured for an existing
-> package). To bootstrap, add a repository secret named `NPM_TOKEN` (a
-> granular/automation token with publish access). The release workflow passes
-> it as `NODE_AUTH_TOKEN` automatically. Once the package exists and OIDC
-> trusted publishing is configured on npmjs.com, the token becomes optional and
-> can be removed.
-
-#### Manual Releases
-
-Two manual release modes are available via GitHub Actions:
-
-- **Instant release**: Immediately bump version and publish
-- **Changeset PR**: Create a PR with changeset for review
-
-### CI/CD Pipeline
-
-The GitHub Actions workflow (`.github/workflows/release.yml`) implements a fast-fail pipeline:
-
-**Fast checks** (~7-30s each, run first for fastest feedback):
-
-1. **Test compilation**: Syntax-checks all `.mjs` files with `node --check`
-2. **Lint, format & secrets scan**: ESLint, Prettier, jscpd, and [secretlint](https://github.com/secretlint/secretlint) for credential leak detection
-3. **File line limits**: Enforces the 1500-line limit on JavaScript (`.js`, `.mjs`, `.cjs`) and Markdown (`.md`) files plus `release.yml`
-4. **Changeset check**: Validates PR has exactly one changeset (added by that PR)
-5. **Version check**: Blocks manual version changes in `package.json`
-6. **Documentation validation**: Checks required doc files (doc line limits are enforced by the file line limits check)
-
-**Slow checks** (only run after all fast checks pass):
-
-7. **Test matrix**: 3 runtimes × 3 OS = 9 test combinations
-8. **Broken link checks**: Validates all links in Markdown/HTML files (separate workflow)
-
-**Release** (on merge to main):
-
-9. **Changeset merge**: Combines multiple pending changesets at release time
-10. **Release**: Automated versioning and npm publishing
-11. **Optional Docker publish**: Publishes Docker Hub `latest` and npm-version tags after the npm package is visible
-
-#### Reasonable Timeouts
-
-Every CI job declares an explicit `timeout-minutes` so hung steps fail
-in minutes instead of reaching the GitHub Actions default of six hours.
-Fast checks use 5-10 minute caps, release jobs use 50 minutes, and the
-link checker uses 10 minutes for external network variance.
-
-That cap is a backstop, never the deadline: GitHub reports a job it
-kills as **cancelled**, not **failed**. Long steps therefore own an
-explicit budget via `scripts/run-with-budget-warning.sh`, which warns at
-70% of the budget and fails the step with exit code 124 when it expires.
-See [CI-TIMEOUT-BUDGETS.md](docs/CI-TIMEOUT-BUDGETS.md).
-
-Individual tests are also capped inside supported runners:
-`npm test` runs `node --test --test-timeout=30000`, and the CI Bun
-runner uses `bun test --timeout 30000`. Both bound a _single test_, not
-the suite, which is why the suite budget above exists. Deno does not
-provide a single global per-test timeout flag, so Deno tests are
-protected by their step budget and the matrix job backstop.
-
-See [BEST-PRACTICES.md](docs/BEST-PRACTICES.md) for detailed explanations of each practice.
-
-#### Hosted Runner Capacity
-
-GitHub sometimes cannot hand out a hosted runner, most often macOS arm64. It
-then gives up with "The job was not acquired by Runner of type hosted even
-after multiple attempts", and the job ends cancelled or failed with no runner
-and no steps. No code ran, so the template treats it as infrastructure:
-
-- Every `Pipeline Status` gate stays red, because nothing was tested, and adds
-  a `Hosted runner not acquired` annotation naming those jobs. The gates get
-  `actions: read` to list the run's jobs.
-- `.github/workflows/rerun-unacquired.yml` (`scripts/rerun-unacquired.mjs`)
-  reruns the failed jobs of such a run, and with them the gates and the
-  release, at most twice. It never reruns a run in which a job failed after
-  running steps, a run someone already reran, or a run a newer run of the same
-  branch supersedes. `workflow_run` only fires for this file on the default
-  branch.
-
-The macOS legs stay required: a release is only published when every runtime
-on every OS passed. If a fork does not need macOS to release, it can mark the
-leg `continue-on-error`, at the cost of `needs.test.result` reporting success
-when that leg fails.
-
-#### Robust Changeset Handling
-
-The CI/CD pipeline is designed to handle concurrent PRs gracefully:
-
-- **PR Validation**: Only validates changesets **added by the current PR**, not pre-existing ones from other merged PRs. This prevents false failures when multiple PRs merge before a release cycle completes.
-
-- **Release-time Merging**: If multiple changesets exist when releasing, they are automatically merged into a single changeset with:
-  - The highest version bump type (major > minor > patch)
-  - All descriptions preserved in chronological order
-
-This design decouples PR validation from the need to pull changes from the default branch, reducing conflicts and ensuring that even if CI/CD fails, all unpublished changesets will still get published when the error is resolved.
-
-### Deploying the example app
-
-The `example-app.yml` workflow deploys the universal example app to GitHub
-Pages on every push to `main`. Before the first run on `main` in a new
-repository created from this template, open **Settings → Pages** and set
-**Source = GitHub Actions**. This is a one-time manual step and cannot be
-configured from a workflow because the Pages source defaults to
-_Deploy from a branch_. Without it, the `pages-deploy` job fails with
-`Get Pages site failed` or a permanent `Creating the Pages deployment failed`
-error. After flipping the source, the workflow
-provisions the Pages site on its first run.
-
-### Auto-regenerated preview screenshots
-
-The same `example-app.yml` workflow contains a `preview-regen` job that boots
-the built example app in a headless Chromium via
-[`browser-commander`](https://www.npmjs.com/package/browser-commander) +
-Playwright and writes fresh screenshots to
-`docs/screenshots/example-app/example-app-{locale}-{theme}.png` on every
-push to `main` (and on `workflow_dispatch`). Any drift is committed back to
-`main` so README/site images never go stale between releases. Screenshot-only
-pushes do not match this workflow's path filter, while a protected-branch
-fallback PR remains eligible for its required checks. The job runs in the
-official Playwright container with the browser already installed, avoiding CI
-stalls from live Chromium downloads.
-
-The same script is available locally:
-
-```bash
-npm install --prefix examples/universal-app
-npm run example:web:preview-images
-# Verbose probe of <html data-theme>, <html lang>, and PNG signatures:
-PREVIEW_VERBOSE=1 npm run example:web:preview-images
-```
-
-The matrix defaults to `{en, ru} × {light, dark}`. The shipped example app
-has no localization or theme toggle yet, so every cell currently renders
-the same UI — when a fork adds either, the matrix produces real per-cell
-variants without script edits.
-
-### Broken Link Checker
-
-The link checker workflow (`.github/workflows/links.yml`) validates all links in Markdown and HTML files:
-
-1. **Detection**: Uses [lychee](https://github.com/lycheeverse/lychee-action) to scan all `*.md` and `*.html` files
-2. **Web Archive fallback**: For any broken links found, automatically checks the [Wayback Machine](https://web.archive.org) for archived versions
-3. **Actionable suggestions**: Reports one of three outcomes for each broken link:
-   - **Archived**: Suggests the Web Archive URL as a replacement
-   - **Not archived**: Clearly reports the link is unrecoverable
-4. **Scheduled checks**: Runs weekly to catch links that break over time (even if no files changed)
-5. **Issue creation**: On scheduled runs, creates a GitHub Issue with the full broken links report
-
-Add regex patterns to `.lycheeignore` to exclude URLs from checks (e.g., local dev URLs, example.com, known rate-limited sites).
+Connect to loopback port 8080. Stop the listener with Ctrl+C. The installed command is `tunnelink`. Run `tunnelink tui` for the terminal menu or `tunnelink docs via` for offline help. `--explain` also displays the reference.
 
 ## Configuration
 
-### Updating Package Name
+`.lenv` in the current directory is the default. `--config FILE` selects a different source. CLI options replace the corresponding field, including repeated lists. Quote URIs containing colons in Links Notation. Keep private files out of version control.
 
-After creating a repository from this template, update the package name in:
+```text
+listen: 'tcp://127.0.0.1:8080'
+target: 'tcp://app.internal:3000'
+probe: 'https://health.internal:443/ready'
+allow: 127.0.0.0/8 '::1/128'
+deny: 127.0.0.2/32
+via: 'socks5://gateway.internal:1080' 'https://proxy.internal:443'
+via: 'ssh://operator@bastion.internal:22?pin=REPLACE_WITH_URL_ENCODED_SHA256_FINGERPRINT'
+identity: /path/to/private-key
+timeout: 4000
+interval: 15000
+```
 
-1. `package.json`: replace `"@link-foundation/example-package-name"` with your package name
-2. `.changeset/config.json`: Package references
+Each `via` row describes one candidate path, with hops in connection order. On the CLI use `--via URI,URI` and repeat for alternatives. With no paths the target is direct. Native listeners probe paths concurrently. A successful candidate can serve immediately. The pool rotates equally healthy candidates, penalizes failures and retries another route when opening a connection fails. Established streams cannot move between servers. Choose an HTTP or HTTPS probe that returns a 2xx or 3xx HEAD response for a data-plane check. TCP tests connection establishment. UDP sends the text `tunnelink` and expects a datagram back. A failed test exits nonzero and reports indexes, latency and availability. A failure alone cannot identify network filtering.
 
-Release scripts derive the package name from `package.json` at runtime, so no
-script-level package-name constants need to be edited during template adoption.
+### Listeners and policy
 
-### Protected-Branch Release Pull Requests
+- `tcp` and `udp` map the listener port to one target. Use direct UDP for this listener. Reverse UDP uses an SSH listener as described below. `tls` terminates TLS using `key` and `cert`. Add a `ca` to require client certificates. The same credential paths apply to outbound TLS. A fixed TCP or TLS listener can front a web application. TCP, UDP and TLS listeners reject URI credentials. Put logins on supported listeners and proxy hops. Do not put credentials in the target, probe, reverse bind or destination list.
+- `http` and `https` accept CONNECT. Listener user information enables Basic authentication. Use HTTPS for credentials. `socks5` accepts CONNECT and requires username/password authentication when listener credentials are configured. SOCKS5 authentication is cleartext, so protect the transport. `vless` uses a UUID in the URI user field and TLS. Native VLESS supports TCP over ordinary TLS. Select a VPN engine for REALITY, Vision or WebSocket.
+- `ssh` accepts public-key forwarding with server `key` and authorized `clientKey`. If the SSH listener URI specifies a username, the client must also use that name. SSH clients verify the independently obtained SHA256 host key fingerprint in `pin`. Set `identity` for private-key login. `reverse` opens the configured remote TCP address on the final SSH hop and forwards connections to `target`. A Tunnelink SSH server must explicitly configure that same `reverse` address.
+- `deny` takes precedence over `allow`. Default access is loopback only. Proxy destinations must match the configured `target` or a member of `destinations` by host and port. Use distinct listeners and policies at each trust boundary. Run multiple instances for separate traffic classes.
+- For a Docker application set `image`, `containerPort`, a TCP target on 127.0.0.1 and a mutual TLS listener. `container --apply` runs Docker with dropped capabilities, publishing the application port on host loopback only. Trust the Docker host and its local users. This is not a sandbox for malicious images.
 
-If `main` requires pull requests and the `Pipeline Status` check, the release
-and instant-release jobs can use their built-in `GITHUB_TOKEN` to open a release
-PR. Enable **Allow GitHub Actions to create and approve pull requests** in
-repository Actions settings. The helper verifies that the version commit is a
-direct child of the validated workflow SHA and contains only package metadata
-and consumed changesets. It then creates a successful `Pipeline Status` check
-on that exact commit, linked to the validating run, waits for every required
-check, and merges the PR only after they pass. The release jobs alone receive
-`checks: write`. Set `RELEASE_METADATA_PATHS` to a comma-separated list of
-additional exact metadata paths for other package layouts.
+### Restrict client certificates
 
-An optional `RELEASE_PR_TOKEN` secret keeps the existing dedicated-token path
-and takes precedence when set. Give that actor Contents and Pull requests write
-access and Checks read access. The manual changeset-PR and generated-preview
-paths still require the dedicated token. A short-lived GitHub App installation
-token can be wired to the same inputs instead of a PAT.
+For a native TLS, HTTPS or VLESS listener, set `cert`, `key` and `ca` to require mutual TLS. By default any client certificate verified against that CA satisfies this check. To limit access to individual certificates, add one `client` row per permitted leaf certificate. Obtain the SHA-256 fingerprint independently with `openssl x509 -in client.crt -noout -fingerprint -sha256`. Copy the hex digits after the equals sign. Quote fingerprints that include colons.
 
-### Optional Docker Hub Publishing
+- For fixed TLS, HTTPS CONNECT and VLESS, use `client: SHA256` or `--client SHA256`. This also works for the TLS gateway in `container --apply`.
+- For web publishing, list the exact permitted hostnames after the fingerprint. See [clients.lenv](examples/publish/clients.lenv) and replace both example fingerprints. The CLI form is `--client SHA256,app.example.org,hooks.example.org`. Unlisted certificates and sites without an authorized client are denied. CIDR rules and any Basic authentication still apply.
+- Rotate certificates by briefly listing both fingerprints, then removing the previous one. Removing all client restrictions requires a restart. Protect the file like other private configuration. External tool exports refuse this policy because they cannot reproduce it. Use private Links Notation, JSON, YAML or XML for storage or review.
 
-Docker publishing is disabled by default. To enable it for a project that ships
-a Docker image, add a `Dockerfile` and configure these GitHub Actions settings:
+### Reload routes and access rules
 
-| Setting              | Type               | Description                                                                           |
-| -------------------- | ------------------ | ------------------------------------------------------------------------------------- |
-| `DOCKERHUB_IMAGE`    | Variable           | Docker Hub image name, for example `namespace/image`. This enables Docker publishing. |
-| `DOCKERHUB_USERNAME` | Variable           | Docker Hub username used by `docker/login-action`.                                    |
-| `DOCKERHUB_TOKEN`    | Secret             | Docker Hub access token used for registry authentication.                             |
-| `DOCKER_CONTEXT`     | Variable, optional | Docker build context. Defaults to `.`.                                                |
-| `DOCKERFILE`         | Variable, optional | Dockerfile path. Defaults to `./Dockerfile`.                                          |
+Run `tunnelink serve --config gateway.lenv --watch` or call `handle.reload(normalize(input))`. The watcher polls once per second. Replace files atomically. The native TCP, UDP, TLS, SOCKS5, HTTP(S) and VLESS listeners validate updates before applying them. A successful reload disconnects existing clients, clears UDP peer mappings and starts fresh path checks where applicable. A rejected update retains the previous configuration. Validation cannot guarantee that a new target is reachable. Restart for changes to the listening address, listener credentials, certificate files or mode. SSH, reverse agents and external engines require a restart.
 
-When enabled, the release workflow waits until the exact published npm version
-is visible in the npm registry, then publishes Docker Hub tags for `latest` and
-that same version. The Docker build also receives `NPM_PACKAGE_VERSION` as a
-build argument so Dockerfiles can install the matching published package.
+### Publish a local web service
 
-### ESLint Rules
+For an ngrok-style setup with your own relay, copy the [publishing examples](examples/publish/) outside the checkout. Replace the documentation addresses with the agent's allowed source and the web clients' allowed ranges. Set DNS for the public hostname to the relay and provide its certificate and private key. Use separate SSH host and agent keys. Copy only the agent public key to the relay. Obtain the host fingerprint independently with `ssh-keygen -lf host.pub -E sha256` and URL-encode its SHA256 value in the agent file.
 
-Customize ESLint in `eslint.config.js`. Current configuration:
+1. On the relay, run `tunnelink serve --config relay.lenv`. This authorizes one SSH key and one loopback bind. It needs no upstream target.
+2. On the machine running the web app, run `tunnelink reverse --config agent.lenv`. This makes an outbound SSH connection and forwards the relay's loopback port 9000 to local port 3000. A lost session retries every five seconds in this example. Initial authentication or bind failures exit with an error.
+3. On the relay, run `tunnelink serve --config web.lenv` in a separate process. Connect to the configured HTTPS hostname on port 8443. Keep port 9000 private. Local users on the relay can reach that port directly, so use a dedicated trusted host.
 
-- ES Modules support
-- Prettier integration
-- No console restrictions (common in CLI tools)
-- Strict equality enforcement
-- Async/await best practices
-- **Strict unused variables rule**: No exceptions - all unused variables, arguments, and caught errors must be removed (no `_` prefix exceptions)
+For alternative agent routes use [paths.lenv](examples/publish/paths.lenv). Give each `via` row a final SSH hop with the relay username and verified pin. Earlier stream hops reach that relay. Each path must be authorized at its destination. Keep the same final relay to preserve the published address. If you choose different relays, arrange client routing separately.
 
-### Prettier Options
+Run `tunnelink test --config paths.lenv` to authenticate each path and check the local application or `probe` from the agent. This leaves the remote port untouched. Only `reverse` verifies bind permission and port availability. It starts authentication concurrently, requests one binding at a time and cancels other attempts on success. A disconnect triggers another selection after `interval`. The optional `TUNNELINK_DEBUG=1` trace reports route indexes and login or bind outcomes.
 
-Configured in `.prettierrc`:
+Setting `hostname` switches an HTTP or HTTPS listener from CONNECT to a fixed web origin. The proxy checks the source CIDR and Host, forwards the request path, query and body, supports WebSocket upgrades and replaces client-supplied forwarding headers. Set `ca` for client certificates or add a username and password to the HTTPS listener URI for Basic authentication. Edge credentials are removed before forwarding. Cleartext web listeners reject certificate settings. Set `TUNNELINK_DEBUG=1` for refused status codes without request data. Use a private file. The target must be an HTTP(S) origin without a path. HTTPS upstreams use the runtime trust store. `timeout` limits upstream inactivity in milliseconds.
 
-- Single quotes
-- Semicolons
-- 2-space indentation
-- 80-character line width
-- ES5 trailing commas
-- LF line endings
+Alternatively, set an assigned domain and allowed networks in `ngrok.lenv`, then run `tunnelink export ngrok --config ngrok.lenv --output agent.yml` and `ngrok config check --config agent.yml`. The v3 export uses managed HTTPS, forwards to the fixed target and enforces source ranges. It disables the agent inspection UI and rejects local TLS files, listener credentials and chained paths. Supply agent authentication separately when starting ngrok. Exporting does not provision a domain or contact a provider.
 
-## Scripts Reference
+### Share a web port
 
-| Script                               | Description                                           |
-| ------------------------------------ | ----------------------------------------------------- |
-| `bun test --timeout 30000`           | Run tests with Bun and a 30s per-test cap             |
-| `npm test`                           | Run tests with Node.js and a 30s per-test cap         |
-| `bun run lint`                       | Check code with ESLint                                |
-| `bun run lint:fix`                   | Fix ESLint issues automatically                       |
-| `bun run format`                     | Format code with Prettier                             |
-| `bun run format:check`               | Check formatting without changing files               |
-| `bun run check`                      | Run all checks (lint + format)                        |
-| `npm run example:web:dev`            | Start the universal app Vite dev server               |
-| `npm run example:web:build`          | Build the universal app static web bundle             |
-| `npm run example:web:preview-images` | Regenerate preview screenshots via browser-commander  |
-| `npm run example:desktop:package`    | Package the Electron desktop app locally              |
-| `npm run example:mobile:sync`        | Build and sync the app bundle into Capacitor projects |
-| `bun run changeset`                  | Create a new changeset                                |
+[sites.lenv](examples/publish/sites.lenv) maps two hostnames to different loopback apps. Repeat `site: HOST 'HTTP_OR_HTTPS_ORIGIN'` or `--site HOST,ORIGIN`. A `hostname` and `target` pair can supply the first site. All sites share the source policy and listener credentials. Use `client` rows to restrict certificates per site. Use separate listeners for independent trust roots. Unknown hosts receive 421. Run `tunnelink test --config sites.lenv` to send a HEAD request to the root of each origin.
+
+- For native HTTPS, add `cert` and `key` covering all names. Run `tunnelink serve --config sites.lenv --watch`. A successful [reload](#reload-routes-and-access-rules) also disconnects WebSockets.
+- For certificates managed by Caddy, keep local TLS files and credentials out of the config. Run `tunnelink export caddy-local --config sites.lenv --output Caddyfile` and `caddy validate --config Caddyfile`. Starting Caddy with this file uses its private CA and skips installing its root. Explicitly trust the root only in intended clients. The example binds to loopback. For public automatic HTTPS use `export caddy`, your own DNS names, an appropriate bind address, explicit client ranges and reachable certificate validation ports. The export disables redirects and the Caddy administration endpoint.
+- For managed ngrok endpoints, use `export ngrok` with domains allocated to your account. The agent uses a separate public HTTPS URL per site. Configure allowed ranges for the actual public clients.
+
+### Inspect a development webhook
+
+Run `tunnelink inspect --config web.lenv` with a native web configuration and authorized test data. Enter `list` for IDs, methods, status codes, body sizes and elapsed milliseconds. Enter `replay 1` to send request 1 to its original origin again. **Replaying can repeat side effects.** Use `clear` to discard the history and `quit` to stop. There is no network administration endpoint. The API equivalent is `serve(config, { inspect: true })` with `handle.inspector.history()`, `replay(id)` and `clear()`.
+
+Ordinary serving records nothing. Inspection keeps at most 16 accepted requests including uploads in progress, with up to 64 KiB per body. Larger bodies still reach the app. Rejected requests and upgrades are excluded. The path, query and body can contain secrets and remain in process memory until eviction, clear, reload or shutdown. The summary hides those values. Replay sends the original method, request path, query and bytes, preserving only Host, Accept, Content-Type and Content-Encoding. Cookies, authorization and signature headers are omitted. Replay reports the response status and follows no redirects.
+
+### Publish a UDP service
+
+Use the same SSH relay and agent files without the web listener. Set `reverse: 'udp://127.0.0.1:9000'` on both ends and `target: 'udp://127.0.0.1:3000'` on the agent. Start the relay and agent as above. Send datagrams to port 9000 on the relay. The relay checks its source rules for the SSH client and each datagram sender. The agent checks the reported sender before contacting the target.
+
+This extension requires Tunnelink at both ends. One SSH channel per source address and port carries datagrams prefixed by a two-byte network-order length. The relay accepts up to 128 simultaneous peers, queues up to eight packets during channel setup and drops packets under backpressure. Idle channels close after `timeout` milliseconds. SSH retransmission can delay later datagrams. Use direct UDP for latency-sensitive traffic.
+
+### Docker image
+
+Build from the checkout with `docker build -t tunnelink:local .`. Run `docker run --rm --network none tunnelink:local docs` for offline help. For a gateway on a private Docker network named `apps`, set `listen` to `tcp://0.0.0.0:8080`, `target` to the app's network name and port, and `allow` to the expected source CIDRs as seen inside the container. Mount the configuration read-only, readable by the image's `node` user.
+
+```sh
+docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --network apps -p 127.0.0.1:8080:8080 \
+  -v "$PWD/private.lenv:/run/private.lenv:ro" tunnelink:local \
+  serve --config /run/private.lenv
+```
+
+The image contains the JavaScript CLI, production dependencies and offline rules. It omits Rust, VPN engines, systemd and the Docker daemon. Run the separate `container` command on a Docker host. Never mount the host Docker socket into a public gateway.
+
+### VPN and migration
+
+```sh
+tunnelink migrate --config profile.yaml --output private.lenv
+tunnelink export sing-box --config private.lenv --output client.json
+tunnelink test --config private.lenv --engine sing-box
+tunnelink run --config private.lenv --engine sing-box
+```
+
+Use a private file containing a VLESS URI, a JSON or YAML mapping, or Xray or sing-box JSON with VLESS outbounds or a sing-box WireGuard client endpoint. Avoid secrets in shell history. Migration extracts VLESS connection settings, WebSocket paths and host headers, the first DNS server and direct routing groups. Xray vnext users become separate candidates. Sing-box VLESS detours and Xray VLESS `sockopt.dialerProxy` links remain ordered hops. An intermediate Xray hop must identify a unique user and server. Missing or cyclic detours and qualified direct rules such as port-specific exceptions fail migration. A single Xray direct rule with both IP and domain conditions also fails migration. It requires both matches. Separate Tunnelink exceptions would let either match bypass the VPN. Review the saved links before use. Custom tool features such as arbitrary routing actions, balancers and plugins are outside the importer. Exports to stdout are redacted links. An explicit `--output` creates a new private file. Protect it using OS file permissions, particularly on Windows.
+
+To migrate an external direct rule set, supply a trusted local copy explicitly with `tunnelink migrate --config profile.json --rule-set lan=lan.srs --output private.lenv`. Replace `lan` with the profile's tag. Repeat for each external tag. The importer reads JSON source regardless of extension. For compiled SRS it uses `sing-box rule-set decompile` and removes the private temporary directory. Only supply files you trust. No paths or URLs from the profile are opened. The API accepts a third argument to `readConfig`, a Map from tag to parsed JSON source. The resulting Links Notation contains the CIDRs and domains and can be used offline.
+
+To use an existing WireGuard peer, set `engine: sing-box` and add a single hop such as the following in a private file. Replace the numeric peer address, tunnel address, allowed ranges and base64 keys with values from the operator. Percent-encode query values including `+`, `/`, `=` and commas. Use comma-separated prefixes for multiple addresses or ranges. Optional `psk` and `keepalive` supply a pre-shared key and interval in seconds.
+
+```text
+via: 'wireguard://192.0.2.1:51820?address=10.77.0.2%2F32&privateKey=PRIVATE&publicKey=PUBLIC&allowedIPs=0.0.0.0%2F0'
+```
+
+Each WireGuard row represents one userspace client peer. The generated policy rejects new inbound connections from that peer. The allowed ranges must cover the health probe, resolver and intended destinations. Use separate rows for alternatives. Key distribution and peer enrollment remain with the operator.
+
+For a full tunnel choose `sing-box` 1.14, one or more `via` rows, an explicit HTTP health `probe` and optionally `dns` (default UDP 1.1.1.1 port 53). DNS goes through the pool. TUN enables automatic strict routing and DNS hijacking. `ipv6: true` adds IPv6. Add direct exceptions explicitly, for example `direct: 'geoip:private' 'geoip:ru'` and `domains: 'geosite:category-ru'`. [Offline rule data](src/rules/README.md) is bundled for these groups. Other policies accept CIDRs and domain suffixes. Xray provides an alternative loopback SOCKS listener with least-ping selection for VLESS paths, including ordered chains. Only complete paths participate in selection. Use an uncredentialed loopback listener for Xray. `run` preflights paths using temporary loopback inbounds, puts the first successful path first, stops remaining temporary probes and validates the tool configuration before launch. The engine receives configuration on stdin. Standalone exported configurations use the tool's own startup behavior.
+
+`diagnose` reports local capabilities, port availability, route observations for numeric targets and DNS endpoints, resolver integration and service state. For an active check use `diagnose --dnsCheck NAME --dnsExpected IP` with a record you control. The system resolver is the default. Add `--dnsResolver udp://IP:PORT` to check a particular DNS server. Only a match, mismatch or failure is reported. Mismatch or failure exits nonzero. When the check is configured during installation, either result rolls back the new unit and configuration. Unknown results need platform-specific verification. These observations cannot prove the absence of DNS leaks. On a dedicated systemd Linux host, install Node, the CLI at `/usr/local/bin/tunnelink` and sing-box in the system PATH. Review `tunnelink install` first. The explicit privileged command `sudo tunnelink install --config private.lenv --apply` writes a new system unit and private configuration, enables boot startup and checks for the interface. It changes system routing and may interrupt remote access. Use a local console. Stop it with `sudo systemctl disable --now tunnelink`.
+
+### Other adapters and API
+
+`export TOOL` also accepts `lenv`, `json`, `yaml`, `xml`, `ssh`, `nginx`, `traefik`, `iptables`, `docker`, `ngrok`, `caddy` and `caddy-local`. XML describes Tunnelink fields. The OpenSSH stanza uses known_hosts and maps one SSH hop to a TCP target. The nginx stream block and Traefik TCP dynamic config map fixed TCP targets. nginx also supports direct UDP. These are individual configuration fragments. Apply the remaining layers separately, including SSH on stream exports and TLS on OpenSSH exports. Stream exports reject HTTP logins, hostname routing and encrypted upstreams. Define Traefik's static `tunnelink` entry point separately. The firewall fragment targets one address family and port. Review placement with existing firewall rules before use. Docker output is an argument array. These exports do not install or activate rules.
+
+```js
+import { normalize, serve } from '@link-foundation/tunnelink';
+
+const gateway = await serve(normalize({ target: 'tcp://127.0.0.1:3000' }));
+// Call gateway.close() during shutdown.
+```
+
+To add a stream protocol, pass the same `{ adapters }` option to `serve(config, options)` and `testPaths(config, options)`. Use a Map from a new URI scheme to an async function accepting `(stream, hop, next)`. Negotiate the connection to the next endpoint and return a replacement duplex stream or leave the original open. Throw to mark the path unavailable. Connectors are trusted application code and stay out of saved files.
+
+To select Rust, install the executable with `cargo install --locked --path rust -j 1` and use `serve --engine rust` with direct numeric TCP or UDP endpoints. JavaScript owns the CLI, persistence, VPN, encryption and protocol negotiation. The optional Rust engine owns fixed forwarding and CIDR filtering. It refuses nested routes and custom probes. See the [case study](dev/log/issues/7/pulls/8/README.md) for verification and limits.
 
 ## Contributing
 
-See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for detailed contribution guidelines.
+See the [contribution guidelines](docs/CONTRIBUTING.md) and [development pipeline reference](docs/pipeline.md).
 
 Quick steps:
 
@@ -390,9 +157,13 @@ Quick steps:
 5. Commit your changes (pre-commit hooks will run automatically)
 6. Push and create a Pull Request
 
+### Auto-regenerated preview screenshots
+
+Pushes to main refresh the example app screenshots. Run `npm run example:web:preview-images` to [regenerate them locally](docs/pipeline.md#auto-regenerated-preview-screenshots).
+
 ## Best Practices
 
-This template implements CI/CD best practices for AI-driven development. See [BEST-PRACTICES.md](docs/BEST-PRACTICES.md) for details on:
+Tunnelink follows CI/CD best practices for AI-driven development. See [BEST-PRACTICES.md](docs/BEST-PRACTICES.md) for details on:
 
 - File size limits for AI readability
 - Automated formatting and linting
@@ -403,3 +174,5 @@ This template implements CI/CD best practices for AI-driven development. See [BE
 ## License
 
 [Unlicense](LICENSE) - Public Domain
+
+Bundled data retains its [own notices](src/rules/README.md).

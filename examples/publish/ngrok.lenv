@@ -1,0 +1,5 @@
+listen: 'https://127.0.0.1:8443'
+hostname: app.example.org
+target: 'http://127.0.0.1:3000'
+allow: 192.0.2.0/24
+deny: 192.0.2.2/32

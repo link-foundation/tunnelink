@@ -1,0 +1,308 @@
+{
+  "api.Pool": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "Pool("
+  },
+  "api.add": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "add("
+  },
+  "api.allowed": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "allowed("
+  },
+  "api.delay": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "delay("
+  },
+  "api.diagnose": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['diagnose'"
+  },
+  "api.multiply": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "multiply("
+  },
+  "api.normalize": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "normalize("
+  },
+  "api.readConfig": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "readConfig("
+  },
+  "api.render": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "render("
+  },
+  "api.reverse": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/secure-transport.mjs",
+    "assertion": "reverse("
+  },
+  "api.runEngine": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "runEngine("
+  },
+  "api.serialize": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "serialize("
+  },
+  "api.serve": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "serve("
+  },
+  "api.testPaths": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "testPaths("
+  },
+  "cli.serve": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['serve'"
+  },
+  "cli.test": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['test'"
+  },
+  "cli.diagnose": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['diagnose'"
+  },
+  "cli.export": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['export'"
+  },
+  "cli.migrate": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['migrate'"
+  },
+  "cli.install": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['install'"
+  },
+  "cli.reverse": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['reverse'"
+  },
+  "cli.container": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['container'"
+  },
+  "cli.docs": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['docs'"
+  },
+  "cli.tui": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['tui'"
+  },
+  "cli.run": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['run'"
+  },
+  "native.tcp": {
+    "owner": "rust-adapter",
+    "status": "complete",
+    "evidence": "experiments/forward-check.mjs",
+    "assertion": "tcp"
+  },
+  "native.udp": {
+    "owner": "rust-adapter",
+    "status": "complete",
+    "evidence": "experiments/forward-check.mjs",
+    "assertion": "udp"
+  },
+  "native.cidr": {
+    "owner": "rust-adapter",
+    "status": "complete",
+    "evidence": "experiments/forward-check.mjs",
+    "assertion": "127.0.0.1/32"
+  },
+  "native.refusal": {
+    "owner": "rust-adapter",
+    "status": "complete",
+    "evidence": "experiments/forward-check.mjs",
+    "assertion": "assert.throws"
+  },
+  "native.shutdown": {
+    "owner": "rust-adapter",
+    "status": "complete",
+    "evidence": "experiments/forward-check.mjs",
+    "assertion": "handle.close()"
+  },
+  "behavior.ingress": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/secure-transport.mjs",
+    "assertion": "Verified HTTPS access control"
+  },
+  "behavior.ngrok": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "exports ngrok v3"
+  },
+  "behavior.reconnect": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/secure-transport.mjs",
+    "assertion": "Verified reverse relay recovery"
+  },
+  "behavior.socksAuth": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "requires configured SOCKS credentials"
+  },
+  "behavior.fragments": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "consumes fragmented handshakes"
+  },
+  "behavior.reverseUDP": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/secure-transport.mjs",
+    "assertion": "Verified reverse UDP peer isolation"
+  },
+  "behavior.streamRefusal": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "refuses stream exports"
+  },
+  "behavior.ruleFiles": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "Verified JSON source and binary SRS migration"
+  },
+  "behavior.wireguard": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/wireguard-check.mjs",
+    "assertion": "Verified HTTP through two userspace WireGuard peers"
+  },
+  "behavior.engineStartup": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "cancels the slow engine probe"
+  },
+  "behavior.bindingAuth": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "refuses credentials on ports"
+  },
+  "behavior.sites": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/sites-check.mjs",
+    "assertion": "Verified shared port"
+  },
+  "behavior.caddy": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/sites-check.mjs",
+    "assertion": "Verified automatic private certificates"
+  },
+  "cli.inspect": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['inspect']"
+  },
+  "behavior.inspection": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/sites-check.mjs",
+    "assertion": "Verified webhook replay"
+  },
+  "behavior.realityMigration": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/vpn-check.mjs",
+    "assertion": "Verified REALITY and Vision migration"
+  },
+  "behavior.nestedVLESS": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/vpn-check.mjs",
+    "assertion": "Verified nested VLESS forwarding"
+  },
+  "behavior.dnsVerification": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/service-check.mjs",
+    "assertion": "Verified DNS failure rolls back service installation"
+  },
+  "behavior.clientPolicy": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/client-check.mjs",
+    "assertion": "Verified client certificate isolation"
+  },
+  "behavior.relayPaths": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/secure-transport.mjs",
+    "assertion": "Verified nested reverse route tests and active relay path failover"
+  },
+  "behavior.gatewayReload": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/reload-check.mjs",
+    "assertion": "Verified TCP and UDP target reload"
+  }
+}

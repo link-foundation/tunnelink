@@ -1,0 +1,114 @@
+// Run only in the disposable network namespace created by linux-check.sh.
+import assert from 'node:assert/strict';
+import { networkInterfaces } from 'node:os';
+import { readlinkSync } from 'node:fs';
+import { execFileSync, spawnSync, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import dgram from 'node:dgram';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { diagnose, render, runEngine } from '../src/tunnelink.js';
+
+export function prepareNetwork() {
+  assert.ok(process.env.HOST_NETNS);
+  assert.notEqual(readlinkSync('/proc/self/ns/net'), process.env.HOST_NETNS);
+  assert.deepEqual(Object.keys(networkInterfaces()), ['lo']);
+  const ip = (...args) => execFileSync('ip', args);
+  ip('link', 'add', 'fixture0', 'type', 'dummy');
+  ip('addr', 'add', '198.51.100.1/24', 'dev', 'fixture0');
+  ip('link', 'set', 'fixture0', 'up');
+  ip('route', 'add', 'default', 'dev', 'fixture0');
+}
+
+export async function verifyRoutes(config, tun) {
+  const dns = dgram.createSocket('udp4');
+  dns.bind(0, '127.0.0.1');
+  await once(dns, 'listening');
+  let queries = 0;
+  dns.on('message', (packet, sender) => {
+    const end = packet.indexOf(0, 12) + 5;
+    const answer = Buffer.concat([
+      packet.subarray(0, 2),
+      Buffer.from('81800001000100000000', 'hex'),
+      packet.subarray(12, end),
+      Buffer.from('c00c000100010000003c0004c0000209', 'hex'),
+    ]);
+    queries++;
+    dns.send(answer, sender.port, sender.address);
+  });
+  const c = {
+    ...config,
+    dns: `udp://127.0.0.1:${dns.address().port}`,
+    target: 'tcp://192.0.2.1:8080',
+    dnsCheck: 'fixture.invalid',
+    dnsExpected: '192.0.2.9',
+    dnsResolver: `udp://127.0.0.1:${dns.address().port}`,
+    direct: [],
+    domains: [],
+  };
+  let handle;
+  try {
+    const check = await diagnose(c);
+    assert.equal(check.dnsCheck, 'matched');
+    assert.doesNotMatch(JSON.stringify(check), /fixture.invalid|192\.0\.2/);
+    assert.equal(
+      (await diagnose({ ...c, dnsExpected: '192.0.2.10' })).dnsCheck,
+      'mismatch'
+    );
+    const cli = (expected) =>
+      promisify(execFile)(process.execPath, [
+        'bin/tunnelink.js',
+        'diagnose',
+        '--dnsCheck',
+        c.dnsCheck,
+        '--dnsResolver',
+        c.dnsResolver,
+        '--dnsExpected',
+        expected,
+      ]);
+    assert.equal(
+      JSON.parse((await cli(c.dnsExpected)).stdout).dnsCheck,
+      'matched'
+    );
+    await assert.rejects(
+      cli('192.0.2.10'),
+      (error) =>
+        error.code === 1 && JSON.parse(error.stdout).dnsCheck === 'mismatch'
+    );
+    console.log('Verified DNS match, mismatch and redaction');
+    if (!tun) {
+      return;
+    }
+    queries = 0;
+    // There is no reachable network or DNS service at this documentation IP.
+    c.dnsResolver = 'udp://192.0.2.53:53';
+    handle = await runEngine(c);
+    for (let i = 0; i < 60 && !networkInterfaces().tunnelink; i++) {
+      if (handle.child.exitCode !== null) {
+        break;
+      }
+      await delay(100);
+    }
+    if (!networkInterfaces().tunnelink && handle.child.exitCode !== null) {
+      // Only replay this synthetic, offline fixture to surface a startup error.
+      const trace = spawnSync('sing-box', ['run', '-c', 'stdin'], {
+        input: render(c, 'sing-box', { privateData: true }),
+        timeout: 3000,
+        encoding: 'utf8',
+      });
+      console.error(trace.stderr?.slice(-1000));
+    }
+    assert.ok(networkInterfaces().tunnelink, 'TUN failed to start');
+    const status = await diagnose(c);
+    assert.equal(status.targetRoute, 'tun');
+    assert.equal(status.dnsCheck, 'matched');
+    assert.ok(queries > 0);
+    console.log(
+      'Verified TUN route and intercepted DNS against a private responder'
+    );
+  } finally {
+    handle?.close();
+    await handle?.closed;
+    dns.close();
+  }
+}

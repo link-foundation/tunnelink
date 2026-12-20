@@ -1,0 +1,5 @@
+listen: 'ssh://0.0.0.0:2222'
+key: /run/keys/host
+clientKey: /run/keys/agent.pub
+reverse: 'tcp://127.0.0.1:9000'
+allow: 127.0.0.1/32 192.0.2.10/32

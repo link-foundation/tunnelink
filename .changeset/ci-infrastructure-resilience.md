@@ -1,5 +1,5 @@
 ---
-'@link-foundation/example-package-name': patch
+'@link-foundation/tunnelink': patch
 ---
 
 Make CI survive GitHub infrastructure failures:

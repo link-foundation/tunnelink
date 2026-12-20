@@ -1,7 +1,7 @@
 {
   "nodeModulesDir": "auto",
   "allowScripts": {
-    "deny": ["npm:node-pty@1.1.0"]
+    "deny": ["npm:node-pty@1.1.0", "npm:ssh2@2.0.0", "npm:cpu-features@0.0.10"]
   },
   "test": {
     "include": ["tests/"],
