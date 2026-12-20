@@ -1,158 +1,158 @@
-source_line	category	project
-41	open source	Telebit
-42	open source	tunnel.pyjam.as
-43	open source	SSH-J.com
-44	open source	Greenhouse
-45	open source	frp
-46	open source	ngrok 1.0
-47	open source	Pangolin
-48	open source	localtunnel/localtunnel
-49	open source	chisel
-50	open source	rathole
-51	open source	sshuttle
-52	open source	bore
-53	open source	gost
-54	open source	tunnelto
-55	open source	wstunnel
-56	open source	zrok
-57	open source	sish
-58	open source	expose
-59	open source	pgrok/pgrok
-60	open source	go-http-tunnel
-61	open source	progrium/localtunnel
-62	open source	portr
-63	open source	piko
-64	open source	gsocket/Global Socket
-65	open source	Tunnelmole
-66	open source	Selfhosted Gateway
-67	open source	Wiredoor
-68	open source	SirTunnel
-69	open source	jprq
-70	open source	boringproxy
-71	open source	Orbien
-72	open source	Wiretap
-73	open source	NPS Enhanced
-74	open source	reverst
-75	open source	PageKite
-76	open source	rustunnel
-77	open source	tunnl.gg
-78	open source	onionpipe
-79	open source	Port Buddy
-80	open source	pipenet
-81	open source	tunneller
-82	open source	Crowbar
-83	open source	tunelo
-84	open source	BitBang
-85	open source	tunnel
-86	open source	mmar
-87	open source	remotemoe
-88	open source	EXPOSE
-89	open source	docker-tunnel
-90	open source	tunwg
-91	open source	jerson/pgrok
-92	open source	Portal
-93	open source	hypertunnel
-94	open source	reverse-tunnel
-95	open source	chiSSL
-96	open source	srv.us
-97	open source	jkuri/bore
-98	open source	vgrok
-99	open source	h2tunnel
-100	open source	gt
-101	open source	docker-wireguard-tunnel
-102	open source	OpenTunnel
-103	open source	tunnelite
-104	open source	holepunch
-105	open source	cactus-tunnel
-106	open source	YTunnel
-107	open source	specter
-108	open source	wireport
-109	open source	ngtor
-110	open source	tnnlink
-111	open source	Punchmole
-112	open source	hsync
-113	open source	netmask
-114	open source	ephemeral-hidden-service
-115	open source	TunnelAPI 1.0
-120	commercial	ngrok
-121	commercial	Webhook Relay
-122	commercial	Cloudflare Tunnel
-123	commercial	Microsoft Dev Tunnels
-124	commercial	Livecycle Docker Extension
-125	commercial	Beeceptor
-126	commercial	Pinggy
-127	commercial	tuns.sh
-128	commercial	Loophole
-129	commercial	localhost.run
-130	commercial	Packetriot
-131	commercial	Horizon Tunnel
-132	commercial	Hoppy
-133	commercial	gw.run
-134	commercial	SSHReach.me
-135	commercial	KubeSail
-136	commercial	inlets
-137	commercial	LocalToNet
-138	commercial	LocalXpose
-139	commercial	playit.gg
-140	commercial	Tabserve.dev
-141	commercial	TunnelAPI 2.0
-142	commercial	Serveo
-143	commercial	Homeway
-144	commercial	instatunnel
-145	commercial	remote.it
-146	commercial	StaqLab Tunnel
-147	commercial	LocalCan
-148	commercial	Openport.io
-149	commercial	Lokal.so
-150	commercial	Optimistix Tunnel
-151	commercial	Svix Play
-152	commercial	GetPublicIP
-153	commercial	SteadIP
-155	commercial	ProxyLink
-156	commercial	GetAStatic
-157	commercial	Buddy Tunnels
-161	overlay or advanced	DockFlare
-162	overlay or advanced	Netrinos
-163	overlay or advanced	headscale
-164	overlay or advanced	Tailscale
-165	overlay or advanced	Tailcat
-166	overlay or advanced	NetBird
-167	overlay or advanced	Tunnet
-168	overlay or advanced	nostr-vpn
-169	overlay or advanced	Teleport
-170	overlay or advanced	Nebula
-171	overlay or advanced	Defined Networking
-172	overlay or advanced	ZeroTier
-173	overlay or advanced	Netmaker
-174	overlay or advanced	Firezone
-175	overlay or advanced	iroh
-176	overlay or advanced	n2n
-177	overlay or advanced	innernet
-178	overlay or advanced	Portals for Mac
-179	overlay or advanced	Pritunl
-180	overlay or advanced	OpenZiti
-181	overlay or advanced	Pilot Protocol
-182	overlay or advanced	Octelium
-183	overlay or advanced	Tinc
-184	overlay or advanced	weron
-185	overlay or advanced	Anywherelan
-186	overlay or advanced	EdgeVPN
-187	overlay or advanced	LanEmu/P2PVPN
-188	overlay or advanced	bifrost
-189	overlay or advanced	connet
-190	overlay or advanced	Ngrok-operator
-191	overlay or advanced	chisel-operator
-192	overlay or advanced	frp-operator
-193	overlay or advanced	Mycoria
-194	overlay or advanced	wsssh
-195	overlay or advanced	Nilloc
-196	overlay or advanced	Narrowlink
-197	overlay or advanced	Twingate
-198	overlay or advanced	Yggdrasil
-199	overlay or advanced	Hysteria
-200	overlay or advanced	EasyTier
-201	overlay or advanced	Lantunnel
-202	overlay or advanced	UpVPN
-203	overlay or advanced	iodine
-204	overlay or advanced	proxy.py
-205	overlay or advanced	Pomerium
+source_line	category	project	overlap	missing_or_unverified
+41	open source	Telebit	web	catalog gives no feature detail
+42	open source	tunnel.pyjam.as	wg	clientless provisioned access
+43	open source	SSH-J.com	ssh	public anonymous jump service
+44	open source	Greenhouse	web	automated HTTPS
+45	open source	frp	tcp udp	direct peer discovery
+46	open source	ngrok 1.0	web	legacy agent protocol
+47	open source	Pangolin	web	managed user identity and certificate renewal
+48	open source	localtunnel/localtunnel	web	public URL allocation
+49	open source	chisel	ssh	custom WebSocket transport and automatic certificates
+50	open source	rathole	tcp udp	hot reload
+51	open source	sshuttle	vpn ssh	transparent SSH subnet routing
+52	open source	bore	tcp	bore interoperability
+53	open source	gost	tcp udp vpn	TAP and administration API
+54	open source	tunnelto	web	provider integration
+55	open source	wstunnel	web	generic TCP over WebSocket
+56	open source	zrok	web tcp	shared resource management
+57	open source	sish	ssh web	dynamic public endpoints
+58	open source	expose	web	provider integration
+59	open source	pgrok/pgrok	ssh web	multi-tenant routing
+60	open source	go-http-tunnel	web	HTTP/2 multiplexing
+61	open source	progrium/localtunnel	web	public endpoint service
+62	open source	portr	web	request capture and replay
+63	open source	piko	web	cluster scheduling
+64	open source	gsocket/Global Socket	tcp	direct NAT traversal
+65	open source	Tunnelmole	web	hosted URL allocation
+66	open source	Selfhosted Gateway	docker web	automated private network
+67	open source	Wiredoor	wg web	identity provider integration
+68	open source	SirTunnel	ssh web	automatic Caddy configuration
+69	open source	jprq	web	WebSocket as the underlying transport
+70	open source	boringproxy	web	browser control panel
+71	open source	Orbien	tcp web	hot reload
+72	open source	Wiretap	wg	peer routing and provisioning
+73	open source	NPS Enhanced	web tcp udp	administration UI and automatic certificates
+74	open source	reverst	web	HTTP/3 and QUIC
+75	open source	PageKite	web	provider-specific protocol
+76	open source	rustunnel	web tcp	automatic public domain allocation
+77	open source	tunnl.gg	ssh web	anonymous hosted service
+78	open source	onionpipe	none	Tor onion publication
+79	open source	Port Buddy	tcp	public relay provisioning
+80	open source	pipenet	web api	shared port for separate services
+81	open source	tunneller	none	catalog gives no feature detail
+82	open source	Crowbar	tcp	transport over GET and POST
+83	open source	tunelo	web	QUIC and file explorer
+84	open source	BitBang	none	direct WebRTC
+85	open source	tunnel	api	Go library bindings
+86	open source	mmar	web	automatic public domain allocation
+87	open source	remotemoe	ssh	interactive relay shell
+88	open source	EXPOSE	ssh web	worldwide hosted service
+89	open source	docker-tunnel	docker ssh	automatic nginx orchestration
+90	open source	tunwg	wg	automatic certificates
+91	open source	jerson/pgrok	web	legacy protocol
+92	open source	Portal	web	automatic public domain allocation
+93	open source	hypertunnel	none	catalog gives no active service
+94	open source	reverse-tunnel	tcp udp docker	automated certificates
+95	open source	chiSSL	web	Chisel interoperability
+96	open source	srv.us	ssh web	key-derived hostnames
+97	open source	jkuri/bore	ssh web	bore interoperability
+98	open source	vgrok	web	sandbox provisioning
+99	open source	h2tunnel	tcp	HTTP/2 and half-close behavior
+100	open source	gt	tcp	direct peer connectivity
+101	open source	docker-wireguard-tunnel	docker wg	automated cross-host container network
+102	open source	OpenTunnel	tcp	subdomains and hosted relay
+103	open source	tunnelite	web tcp	transport over WebSocket
+104	open source	holepunch	ssh	hosted service
+105	open source	cactus-tunnel	tcp	browser tunnel over WebSocket
+106	open source	YTunnel	web	Cloudflare provisioning
+107	open source	specter	none	distributed discovery and QUIC
+108	open source	wireport	web tcp udp	gRPC routing and Docker DNS
+109	open source	ngtor	none	Tor onion publication
+110	open source	tnnlink	ssh	compatibility with the custom client
+111	open source	Punchmole	api	provider-specific SDK
+112	open source	hsync	api	direct browser pairing
+113	open source	netmask	tcp udp	graphical client
+114	open source	ephemeral-hidden-service	none	ephemeral Tor services
+115	open source	TunnelAPI 1.0	web	public endpoint service
+120	commercial	ngrok	web ngrok	public provisioning and traffic inspection
+121	commercial	Webhook Relay	web tcp	managed domains and webhook replay
+122	commercial	Cloudflare Tunnel	ssh web	provider DNS and automatic certificates
+123	commercial	Microsoft Dev Tunnels	web	developer account integration
+124	commercial	Livecycle Docker Extension	docker web	shared debugging dashboard
+125	commercial	Beeceptor	web	API mocking and inspection
+126	commercial	Pinggy	ssh web tcp	web debugger and public endpoint
+127	commercial	tuns.sh	ssh web	provider-specific forwarding
+128	commercial	Loophole	web	managed certificates and QR sharing
+129	commercial	localhost.run	ssh web	hosted domain assignment
+130	commercial	Packetriot	web	HTTP inspection and certificates
+131	commercial	Horizon Tunnel	web	hosted persistent URL
+132	commercial	Hoppy	wg	static address assignment
+133	commercial	gw.run	web	email-based identity sharing
+134	commercial	SSHReach.me	ssh	hosted access
+135	commercial	KubeSail	none	Kubernetes management and dynamic DNS
+136	commercial	inlets	tcp	Kubernetes integration
+137	commercial	LocalToNet	udp	hosted domain assignment
+138	commercial	LocalXpose	web	catalog gives limited feature detail
+139	commercial	playit.gg	tcp udp	managed gaming relay
+140	commercial	Tabserve.dev	web	browser-hosted worker
+141	commercial	TunnelAPI 2.0	web	model gateway and workflow management
+142	commercial	Serveo	ssh web tcp	hosted jump service
+143	commercial	Homeway	web	Home Assistant integration
+144	commercial	instatunnel	web tcp	domain and certificate provisioning
+145	commercial	remote.it	ssh web tcp docker	managed service registration
+146	commercial	StaqLab Tunnel	ssh	hosted service
+147	commercial	LocalCan	web tcp	local DNS and automated HTTPS
+148	commercial	Openport.io	web tcp	control REST API and dashboard
+149	commercial	Lokal.so	web tcp udp	debugger and object storage
+150	commercial	Optimistix Tunnel	ssh web tcp	anonymous public relay
+151	commercial	Svix Play	web	webhook debugging and replay
+152	commercial	GetPublicIP	wg tcp udp	dedicated public addresses and ICMP service
+153	commercial	SteadIP	tcp	static address allocation
+155	commercial	ProxyLink	web tcp udp	router deployment and managed TLS
+156	commercial	GetAStatic	wg tcp udp	static addresses and dashboard
+157	commercial	Buddy Tunnels	web tcp	hosted short-lived endpoints
+161	overlay or advanced	DockFlare	docker web	label-driven DNS and access automation
+162	overlay or advanced	Netrinos	wg	site identity and gateway NAT
+163	overlay or advanced	headscale	none	Tailscale control server
+164	overlay or advanced	Tailscale	wg	mesh enrollment and coordination
+165	overlay or advanced	Tailcat	tcp	Tailscale data plane
+166	overlay or advanced	NetBird	wg	peer coordination and SSO
+167	overlay or advanced	Tunnet	web	mesh control plane
+168	overlay or advanced	nostr-vpn	vpn	Nostr identity and mesh roster
+169	overlay or advanced	Teleport	ssh web	centralized identity and audit
+170	overlay or advanced	Nebula	none	peer overlay
+171	overlay or advanced	Defined Networking	none	managed Nebula control plane
+172	overlay or advanced	ZeroTier	none	virtual layer 2 network
+173	overlay or advanced	Netmaker	vpn	private DNS and peer coordination
+174	overlay or advanced	Firezone	wg	SSO and device management
+175	overlay or advanced	iroh	none	QUIC peer discovery
+176	overlay or advanced	n2n	none	peer overlay and supernodes
+177	overlay or advanced	innernet	vpn	coordinated network membership
+178	overlay or advanced	Portals for Mac	tcp	Ockam integration
+179	overlay or advanced	Pritunl	wg	OpenVPN and IPsec
+180	overlay or advanced	OpenZiti	api	application identity network
+181	overlay or advanced	Pilot Protocol	none	virtual agent addresses
+182	overlay or advanced	Octelium	vpn web	access management and identity
+183	overlay or advanced	Tinc	none	mesh VPN daemon
+184	overlay or advanced	weron	none	WebRTC and STUN or TURN
+185	overlay or advanced	Anywherelan	none	direct peer routing and coordination
+186	overlay or advanced	EdgeVPN	none	distributed peer discovery
+187	overlay or advanced	LanEmu/P2PVPN	none	tracker-based peer pairing
+188	overlay or advanced	bifrost	api	peer coordination and dynamic configuration
+189	overlay or advanced	connet	tcp	direct QUIC and NAT traversal
+190	overlay or advanced	Ngrok-operator	ngrok	Kubernetes reconciliation
+191	overlay or advanced	chisel-operator	none	Kubernetes Chisel control
+192	overlay or advanced	frp-operator	none	Kubernetes frp control
+193	overlay or advanced	Mycoria	none	key-based IPv6 routing
+194	overlay or advanced	wsssh	ssh	WebSocket transport and SCP
+195	overlay or advanced	Nilloc	web	catalog gives limited feature detail
+196	overlay or advanced	Narrowlink	tcp	peer QUIC and identity management
+197	overlay or advanced	Twingate	ssh	enrollment and device policy
+198	overlay or advanced	Yggdrasil	none	IPv6 mesh routing
+199	overlay or advanced	Hysteria	tcp udp vpn	QUIC relay and NAT traversal
+200	overlay or advanced	EasyTier	none	mesh routing and SD-WAN
+201	overlay or advanced	Lantunnel	none	direct peer mesh
+202	overlay or advanced	UpVPN	wg	on-demand server provisioning
+203	overlay or advanced	iodine	none	IP over DNS
+204	overlay or advanced	proxy.py	api web	Python framework compatibility
+205	overlay or advanced	Pomerium	ssh web	context-aware identity policy
