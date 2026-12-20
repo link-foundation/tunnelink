@@ -1,0 +1,7 @@
+via: 'http://proxy.internal:8080' 'ssh://publisher@relay.example.org:2222?pin=REPLACE_WITH_URL_ENCODED_HOST_FINGERPRINT'
+via: 'socks5://proxy.internal:1080' 'ssh://publisher@relay.example.org:2222?pin=REPLACE_WITH_URL_ENCODED_HOST_FINGERPRINT'
+identity: /run/keys/agent
+reverse: 'tcp://127.0.0.1:9000'
+target: 'tcp://127.0.0.1:3000'
+allow: 127.0.0.1/32
+interval: 5000

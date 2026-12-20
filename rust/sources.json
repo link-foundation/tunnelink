@@ -24,7 +24,7 @@
   "tests/fixtures/policy.tsv": "359edd49b93e39b088913a9b0b9cdd82a601a5e690025bedff99a294acb6ac9e",
   "tests/tunnelink.test.js": "183f956e2b5e2614c75c12b3fe8f10e298f8cf50c5112deba71aeee407af9ea3",
   "experiments/forward-check.mjs": "55d8ff41417a6b2e6183db35322f0111b07421f9beb2c8e229dde51eda7f4dc2",
-  "experiments/reload-check.mjs": "37221df1f36ab020fe725fa4964f14536f47884ba9af707c4e466fd9297fbf6b",
+  "experiments/reload-check.mjs": "54609ce14a598a861b6345876eb6a782f386411b902733ad96ed00b0bc264fbc",
   "experiments/cli-check.mjs": "ee2333caa0ec9d5bfafbdd91135b8088e587e6f364a469df5b2fac439a46b46b",
   "experiments/secure-transport.mjs": "bc1619cfa77c6b42bc4b18712f8239393742e25e7d732dade70c502fe58ab5e9",
   "experiments/client-check.mjs": "feafd3524eab0aabef339fd2d48d4adac7aed3daa459399c2cff140f3ad2d11b",

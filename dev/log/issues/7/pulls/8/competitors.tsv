@@ -5,10 +5,10 @@ source_line	category	project	overlap	missing_or_unverified
 44	open source	Greenhouse	web caddy	public certificate issuance
 45	open source	frp	tcp udp	direct peer discovery
 46	open source	ngrok 1.0	web	legacy agent protocol
-47	open source	Pangolin	web caddy	managed user identity and certificate renewal
+47	open source	Pangolin	web caddy clients	managed user identity and certificate renewal
 48	open source	localtunnel/localtunnel	web	public URL allocation
 49	open source	chisel	ssh caddy	custom WebSocket transport and public issuance
-50	open source	rathole	tcp udp	TCP and UDP hot reload
+50	open source	rathole	tcp udp reload	rathole transport interoperability
 51	open source	sshuttle	vpn ssh	transparent SSH subnet routing
 52	open source	bore	tcp	bore interoperability
 53	open source	gost	tcp udp vpn	TAP and administration API
@@ -17,7 +17,7 @@ source_line	category	project	overlap	missing_or_unverified
 56	open source	zrok	web tcp	shared resource management
 57	open source	sish	ssh web	dynamic public endpoints
 58	open source	expose	web	provider integration
-59	open source	pgrok/pgrok	ssh web sites	tenant identity isolation
+59	open source	pgrok/pgrok	ssh web sites clients	centralized user enrollment
 60	open source	go-http-tunnel	web	HTTP/2 multiplexing
 61	open source	progrium/localtunnel	web	public endpoint service
 62	open source	portr	web replay	administration page
@@ -29,7 +29,7 @@ source_line	category	project	overlap	missing_or_unverified
 68	open source	SirTunnel	ssh web caddy	automatic relay setup
 69	open source	jprq	web	WebSocket as the underlying transport
 70	open source	boringproxy	web	browser control panel
-71	open source	Orbien	tcp web sites	TCP reload, QUIC and KCP
+71	open source	Orbien	tcp web sites reload	QUIC and KCP
 72	open source	Wiretap	wg	peer routing and provisioning
 73	open source	NPS Enhanced	web tcp udp caddy	administration UI and public issuance
 74	open source	reverst	web	HTTP/3 and QUIC
