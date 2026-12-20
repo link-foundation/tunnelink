@@ -12,8 +12,8 @@ import { normalize, render, serve, testPaths } from '../src/tunnelink.js';
 const ip = '127.0.0.1';
 const dir = mkdtempSync(join(tmpdir(), 'tunnelink-sites-'));
 const servers = [];
-async function origin(name) {
-  const app = http.createServer((req, res) => res.end(name));
+async function origin(name, handler = (req, res) => res.end(name)) {
+  const app = http.createServer(handler);
   servers.push(app);
   app.listen(0, ip);
   await once(app, 'listening');
@@ -81,6 +81,7 @@ async function live(child, check) {
 async function reload() {
   const handle = await serve(config);
   try {
+    assert.equal(handle.inspector, undefined);
     assert.deepEqual(await request(first), [200, 'a']);
     assert.deepEqual(await request(second), [200, 'b']);
     assert.throws(() =>
@@ -155,8 +156,118 @@ async function autoTLS() {
     'Verified automatic private certificates, two Caddy sites and denied source'
   );
 }
+async function inspect() {
+  let seen;
+  let count = 0;
+  const target = await origin('', async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) {
+      chunks.push(chunk);
+    }
+    count++;
+    seen = {
+      headers: req.headers,
+      body: Buffer.concat(chunks),
+      method: req.method,
+      path: req.url,
+    };
+    res.writeHead(201).end();
+  });
+  const sample = normalize({
+    ...config,
+    site: [[ip, `http://${ip}:${target}`]],
+  });
+  const handle = await serve(sample, { inspect: true });
+  const { history, replay, clear } = handle.inspector;
+  const post = async (body) => {
+    const result = await fetch(`${config.listen}/hook?secret=hidden`, {
+      method: 'POST',
+      body,
+      headers: {
+        'content-type': 'application/octet-stream',
+        authorization: 'Bearer secret',
+        cookie: 'secret',
+        'x-api-key': 'secret',
+      },
+      signal: AbortSignal.timeout(2000),
+    });
+    assert.equal(result.status, 201);
+    await result.text();
+  };
+  const payload = Buffer.alloc(65536, 255);
+  try {
+    assert.equal((await request(second))[0], 421);
+    assert.deepEqual(history(), []);
+    await post(payload);
+    assert.equal(seen.headers.authorization, 'Bearer secret');
+    const [item] = history();
+    assert.deepEqual(item, {
+      id: 1,
+      method: 'POST',
+      status: 201,
+      bytes: 65536,
+      ms: item.ms,
+    });
+    assert.equal(await replay(item.id), 201);
+    assert.equal(count, 2);
+    assert.deepEqual(seen.body, payload);
+    assert.equal(seen.path, '/hook?secret=hidden');
+    assert.equal(seen.method, 'POST');
+    assert.equal(seen.headers['content-type'], 'application/octet-stream');
+    assert.ok(!JSON.stringify(seen.headers).includes('secret'));
+    await post(Buffer.alloc(65537));
+    assert.equal(seen.body.length, 65537);
+    assert.deepEqual(history(), [item]);
+    for (let i = 0; i < 16; i++) {
+      await post('x');
+    }
+    assert.equal(history().length, 16);
+    await assert.rejects(replay(1));
+    clear();
+    assert.deepEqual(history(), []);
+    await post('secret');
+    const [{ id }] = history();
+    handle.reload(config);
+    assert.deepEqual(history(), []);
+    await assert.rejects(replay(id));
+  } finally {
+    handle.close();
+  }
+  save(sample);
+  const child = spawn(process.execPath, [
+    'bin/tunnelink.js',
+    'inspect',
+    '--config',
+    file,
+  ]);
+  const done = once(child, 'close');
+  let output = '';
+  child.stdout.on('data', (chunk) => {
+    output += chunk;
+  });
+  try {
+    for (let i = 0; i < 80 && !output && child.exitCode === null; i++) {
+      await delay(50);
+    }
+    assert.ok(output.includes('replay ID'));
+    await post('secret');
+    child.stdin.end('list\nreplay 1\nclear\nlist\nquit\n');
+    assert.equal((await done)[0], 0);
+    assert.ok(output.includes('"method":"POST"'));
+    assert.ok(output.includes('Replay status 201'));
+    assert.ok(output.trim().endsWith('[]'));
+    assert.ok(!output.includes('hidden'));
+  } finally {
+    child.kill();
+    await done;
+  }
+  console.log(
+    'Verified webhook replay, header filtering, limits, reload and CLI'
+  );
+}
 try {
   await reload();
+  await inspect();
   if (process.argv.includes('--caddy')) {
     await autoTLS();
   }

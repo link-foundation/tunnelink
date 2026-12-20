@@ -82,6 +82,7 @@ try {
   if (process.platform !== 'win32') {
     assert.equal(statSync(file).mode & 0o777, 0o600);
   }
+  run(['inspect'], false);
   run(['migrate', '--output', '.lenv'], false);
   assert.match(run(['export', 'sing-box']), /REDACTED/);
   assert.match(run(['export', 'sing-box', '--output', 'vpn.json']), /Saved/);

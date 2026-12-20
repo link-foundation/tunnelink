@@ -2,6 +2,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { once } from 'node:events';
 import { address, allowed, normalize, requireValue } from './config.js';
+import { inspector } from './inspector.js';
 import { webOrigins } from './sites.js';
 import { credentials, equal } from './transport.js';
 
@@ -118,7 +119,8 @@ function routes(c, listen) {
   );
   return map;
 }
-export async function ingress(c, listen) {
+export async function ingress(c, listen, inspect) {
+  const recorder = inspect ? inspector() : undefined;
   let origins = routes(c, listen);
   const secure = listen.type === 'https';
   const server = secure
@@ -196,6 +198,7 @@ export async function ingress(c, listen) {
     });
     if (res) {
       res.once('close', () => upstream.destroy());
+      recorder?.capture(req, res, origin, headers, c.timeout);
       req.pipe(upstream);
     } else {
       upstream.on('upgrade', (response, peer, data) =>
@@ -209,6 +212,7 @@ export async function ingress(c, listen) {
   server.listen(listen.port, listen.host);
   await once(server, 'listening');
   return {
+    inspector: recorder?.controls,
     reload(input) {
       const next = normalize(input);
       requireValue(
@@ -216,6 +220,7 @@ export async function ingress(c, listen) {
         'Restart to change the listener or TLS settings'
       );
       const updated = routes(next, listen);
+      recorder?.controls.clear();
       origins = updated;
       c = next;
       // Revoke open upgrades and keep-alive connections under the previous policy.
@@ -224,6 +229,7 @@ export async function ingress(c, listen) {
       }
     },
     close() {
+      recorder?.controls.clear();
       server.close();
       for (const socket of sockets) {
         socket.destroy();

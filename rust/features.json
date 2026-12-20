@@ -256,5 +256,17 @@
     "status": "complete",
     "evidence": "experiments/sites-check.mjs",
     "assertion": "Verified automatic private certificates"
+  },
+  "cli.inspect": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/cli-check.mjs",
+    "assertion": "run(['inspect']"
+  },
+  "behavior.inspection": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/sites-check.mjs",
+    "assertion": "Verified webhook replay"
   }
 }

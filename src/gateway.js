@@ -385,15 +385,16 @@ function checkBindings(c) {
   }
   return listener;
 }
-export async function serve(c, { adapters } = {}) {
+export async function serve(c, { adapters, inspect = false } = {}) {
   const listener = checkBindings(c);
   if (adapters) {
     requireValue(!c.engine && adapters instanceof Map);
     c = { ...c, adapters };
   }
   if (c.hostname || c.site) {
-    return ingress(c, listener);
+    return ingress(c, listener, inspect);
   }
+  requireValue(!inspect, 'Inspection requires hostname routing');
   if (c.engine === 'rust') {
     return nativeForward(c);
   }

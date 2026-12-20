@@ -32,6 +32,8 @@ const help = {
     'tunnelink <command> [--config FILE] [--listen URI] [--target URI] [--via URI,URI] [--probe HTTPS_URL]. Reads .lenv by default. Run docs WORD to search.',
   serve:
     'serve starts a native listener. TCP and UDP forward to target. TLS uses cert and key. HTTPS and HTTP accept CONNECT. SOCKS5, SSH and VLESS accept only configured destinations. SOCKS5 username and password are optional and require a protected network.',
+  inspect:
+    'inspect starts a web listener and stores up to 16 accepted requests of up to 64 KiB each in memory. Treat paths, queries and bodies as secrets. Use list, replay ID, clear or quit. Replay repeats side effects and omits cookies and authentication headers.',
   hostname:
     'serve --hostname app.example.org --listen http://127.0.0.1:8080 --target http://127.0.0.1:3000 publishes one HTTP origin, including WebSocket upgrades. Use HTTPS with cert and key for Basic authentication. Point target at a loopback reverse SSH bind for a remote app. export ngrok writes v3 HTTPS endpoints with allow and deny policy.',
   site: 'Repeat --site HOST,ORIGIN to share a web listener. Each .lenv site row pairs a hostname with an HTTP(S) origin. serve --watch --config FILE reloads web routes and access rules. Use export caddy for automatic HTTPS or caddy-local for private certificates.',
@@ -202,8 +204,38 @@ function exportFile(c, cmd, arg, output) {
   writeFileSync(output, value, { mode: 0o600, flag: 'wx' });
   return 'Saved private configuration';
 }
+async function inspectSites(c) {
+  const handle = await serve(c, { inspect: true });
+  const { history, replay, clear } = handle.inspector;
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    console.log(help.inspect);
+    for await (const line of rl) {
+      if (line === 'quit') {
+        return;
+      } else if (line === 'list') {
+        console.log(JSON.stringify(history()));
+      } else if (line === 'clear') {
+        clear();
+      } else if (/^replay [0-9]+$/.test(line)) {
+        try {
+          console.log('Replay status', await replay(Number(line.slice(7))));
+        } catch {
+          console.error('Replay failed or request unavailable');
+        }
+      } else {
+        console.log(help.inspect);
+      }
+    }
+  } finally {
+    rl.close();
+    handle.close();
+  }
+}
 function execute({ cmd, arg, output, apply, c, watch }) {
   switch (cmd) {
+    case 'inspect':
+      return inspectSites(c);
     case 'serve':
       return watch ? watchSites(c, watch) : serve(c);
     case 'reverse':

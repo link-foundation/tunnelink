@@ -64,6 +64,17 @@ export interface Handle {
   closed?: Promise<unknown>;
   pool?: Pool;
   reload?(c: Config): void;
+  inspector?: {
+    history(): {
+      id: number;
+      method: string;
+      status: number;
+      bytes: number;
+      ms: number;
+    }[];
+    replay(id: number): Promise<number>;
+    clear(): void;
+  };
 }
 export declare function readConfig(
   text: string,
@@ -104,7 +115,7 @@ export declare function testPaths(
 ): Promise<Health[]>;
 export declare function serve(
   c: Config,
-  options?: NativeOptions
+  options?: NativeOptions & { inspect?: boolean }
 ): Promise<Handle>;
 export declare function reverse(c: Config): Promise<Handle>;
 export declare function runEngine(c: Config): Promise<Handle>;

@@ -10,6 +10,7 @@ const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const digest = (file) => createHash('sha256').update(read(file)).digest('hex');
 const commands = [
   'serve',
+  'inspect',
   'test',
   'diagnose',
   'export',
@@ -23,6 +24,7 @@ const commands = [
 ];
 const behaviors = [
   'sites',
+  'inspection',
   'caddy',
   'ingress',
   'ngrok',
@@ -43,6 +45,7 @@ const files = [
   'src/tunnelink.js',
   'src/gateway.js',
   'src/ingress.js',
+  'src/inspector.js',
   'src/sites.js',
   'src/reverse-udp.js',
   'src/rule-files.js',
