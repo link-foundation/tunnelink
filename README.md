@@ -38,10 +38,35 @@ Each `via` row describes one candidate path, with hops in connection order. On t
 ### Listeners and policy
 
 - `tcp` and `udp` map the listener port to one target. UDP is direct. `tls` terminates TLS using `key` and `cert`. Add a `ca` to require client certificates. The same credential paths apply to outbound TLS. A fixed TCP or TLS listener can front a web application.
-- `http` and `https` accept CONNECT. Listener user information enables Basic authentication. Use HTTPS for credentials. `socks5` accepts unauthenticated CONNECT. `vless` uses a UUID in the URI user field and TLS. Native VLESS supports TCP over ordinary TLS. Select a VPN engine for REALITY, Vision or WebSocket.
+- `http` and `https` accept CONNECT. Listener user information enables Basic authentication. Use HTTPS for credentials. `socks5` accepts CONNECT and requires username/password authentication when listener credentials are configured. SOCKS5 authentication is cleartext, so protect the transport. `vless` uses a UUID in the URI user field and TLS. Native VLESS supports TCP over ordinary TLS. Select a VPN engine for REALITY, Vision or WebSocket.
 - `ssh` accepts public-key forwarding with server `key` and authorized `clientKey`. SSH clients verify the independently obtained SHA256 host key fingerprint in `pin`. Set `identity` for private-key login. `reverse` opens the configured remote TCP address on the first SSH hop and forwards connections to `target`. A Tunnelink SSH server must explicitly configure that same `reverse` address.
 - `deny` takes precedence over `allow`. Default access is loopback only. Proxy destinations must match the configured `target` or a member of `destinations` by host and port. Use distinct listeners and policies at each trust boundary. Run multiple instances for separate traffic classes.
 - For a Docker application set `image`, `containerPort`, a TCP target on 127.0.0.1 and a mutual TLS listener. `container --apply` runs Docker with dropped capabilities, publishing the application port on host loopback only. Trust the Docker host and its local users. This is not a sandbox for malicious images.
+
+### Publish a local web service
+
+For an ngrok-style setup with your own relay, copy the [publishing examples](examples/publish/) outside the checkout. Replace the documentation addresses with the agent's allowed source and the web clients' allowed ranges. Set DNS for the public hostname to the relay and provide its certificate and private key. Use separate SSH host and agent keys. Copy only the agent public key to the relay. Obtain the host fingerprint independently with `ssh-keygen -lf host.pub -E sha256` and URL-encode its SHA256 value in the agent file.
+
+1. On the relay, run `tunnelink serve --config relay.lenv`. This authorizes one SSH key and one loopback bind. It needs no upstream target.
+2. On the machine running the web app, run `tunnelink reverse --config agent.lenv`. This makes an outbound SSH connection and forwards the relay's loopback port 9000 to local port 3000. A lost session retries every five seconds in this example. Initial authentication or bind failures exit with an error.
+3. On the relay, run `tunnelink serve --config web.lenv` in a separate process. Connect to the configured HTTPS hostname on port 8443. Keep port 9000 private. Local users on the relay can reach that port directly, so use a dedicated trusted host.
+
+Setting `hostname` switches an HTTP or HTTPS listener from CONNECT to a fixed web origin. The proxy checks the source CIDR and Host, forwards the request path, query and body, supports WebSocket upgrades and replaces client-supplied forwarding headers. Set `ca` for client certificates or add a username and password to the HTTPS listener URI for Basic authentication. Edge credentials are removed before forwarding. Use a private file. The target must be an HTTP(S) origin without a path. HTTPS upstreams use the runtime trust store. `timeout` limits upstream inactivity in milliseconds.
+
+Alternatively, set an assigned domain and allowed networks in `ngrok.lenv`, then run `tunnelink export ngrok --config ngrok.lenv --output agent.yml` and `ngrok config check --config agent.yml`. The v3 export uses managed HTTPS, forwards to the fixed target and enforces source ranges. It disables the agent inspection UI and rejects local TLS files, listener credentials and chained paths. Supply agent authentication separately when starting ngrok. Exporting does not provision a domain or contact a provider.
+
+### Docker image
+
+Build from the checkout with `docker build -t tunnelink:local .`. Run `docker run --rm --network none tunnelink:local docs` for offline help. For a gateway on a private Docker network named `apps`, set `listen` to `tcp://0.0.0.0:8080`, `target` to the app's network name and port, and `allow` to the expected source CIDRs as seen inside the container. Mount the configuration read-only, readable by the image's `node` user.
+
+```sh
+docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --network apps -p 127.0.0.1:8080:8080 \
+  -v "$PWD/private.lenv:/run/private.lenv:ro" tunnelink:local \
+  serve --config /run/private.lenv
+```
+
+The image contains the JavaScript CLI, production dependencies and offline rules. It omits Rust, VPN engines, systemd and the Docker daemon. Run the separate `container` command on a Docker host. Never mount the host Docker socket into a public gateway.
 
 ### VPN and migration
 
@@ -52,7 +77,7 @@ tunnelink test --config private.lenv --engine sing-box
 tunnelink run --config private.lenv --engine sing-box
 ```
 
-Use a private file containing a VLESS URI, a JSON or YAML mapping, or Xray or sing-box JSON with VLESS outbounds. Avoid secrets in shell history. Migration extracts VLESS connection settings, the first DNS server and direct routing groups. Review the saved links before use. Custom tool features such as arbitrary routing actions, balancers, plugins, and multiple users per server are outside the importer. Exports to stdout are redacted links. An explicit `--output` creates a new private file. Protect it using OS file permissions, particularly on Windows.
+Use a private file containing a VLESS URI, a JSON or YAML mapping, or Xray or sing-box JSON with VLESS outbounds. Avoid secrets in shell history. Migration extracts VLESS connection settings, WebSocket paths and host headers, the first DNS server and direct routing groups. Xray vnext users become separate candidates. Sing-box VLESS detours remain ordered hops. Missing or cyclic detours and qualified direct rules such as port-specific exceptions fail migration. Review the saved links before use. Custom tool features such as arbitrary routing actions, balancers and plugins are outside the importer. Exports to stdout are redacted links. An explicit `--output` creates a new private file. Protect it using OS file permissions, particularly on Windows.
 
 For a full tunnel choose `sing-box` 1.14, one or more `via` rows, an explicit HTTP health `probe` and optionally `dns` (default UDP 1.1.1.1 port 53). DNS goes through the pool. TUN enables automatic strict routing and DNS hijacking. `ipv6: true` adds IPv6. Add direct exceptions explicitly, for example `direct: 'geoip:private' 'geoip:ru'` and `domains: 'geosite:category-ru'`. [Offline rule data](src/rules/README.md) is bundled for these groups. Other policies accept CIDRs and domain suffixes. Xray provides an alternative loopback SOCKS listener with least-ping selection for single-hop VLESS paths. `run` preflights paths using temporary loopback inbounds, orders successful candidates first and validates the tool configuration before launch. The engine receives configuration on stdin. Standalone exported configurations use the tool's own startup behavior.
 
@@ -60,7 +85,7 @@ For a full tunnel choose `sing-box` 1.14, one or more `via` rows, an explicit HT
 
 ### Other adapters and API
 
-`export TOOL` also accepts `lenv`, `json`, `yaml`, `xml`, `ssh`, `nginx`, `traefik`, `iptables` and `docker`. XML describes Tunnelink fields. The OpenSSH stanza uses known_hosts. The nginx stream block and Traefik TCP dynamic config map fixed targets. Define Traefik's static `tunnelink` entry point separately. The firewall fragment targets one address family and port. Review placement with existing firewall rules before use. Docker output is an argument array. These exports do not install or activate rules.
+`export TOOL` also accepts `lenv`, `json`, `yaml`, `xml`, `ssh`, `nginx`, `traefik`, `iptables` `docker` and `ngrok`. XML describes Tunnelink fields. The OpenSSH stanza uses known_hosts. The nginx stream block and Traefik TCP dynamic config map fixed targets. Define Traefik's static `tunnelink` entry point separately. The firewall fragment targets one address family and port. Review placement with existing firewall rules before use. Docker output is an argument array. These exports do not install or activate rules.
 
 ```js
 import { normalize, serve } from '@link-foundation/tunnelink';

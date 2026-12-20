@@ -4,9 +4,9 @@
 
 ### Multi-Runtime Support
 
-This template is designed to work seamlessly with all major JavaScript runtimes:
+Tunnelink tests its JavaScript implementation across three runtimes:
 
-- **Bun**: Primary runtime with highest performance, uses native test support (`bun test`)
+- **Bun**: Primary development runtime, uses native test support (`bun test`)
 - **Node.js**: Alternative runtime, uses built-in test runner (`node --test`)
 - **Deno**: Secure runtime with built-in TypeScript support (`deno test`)
 
@@ -22,7 +22,7 @@ While `package.json` is the source of truth for dependencies, the template suppo
 - **pnpm**: Uses `pnpm-lock.yaml`
 - **deno**: Uses `deno.json` for configuration
 
-Note: `package-lock.json` is not committed by default to allow any package manager.
+The committed npm and Deno lockfiles pin dependencies for CI. Update both when dependencies change.
 
 ### Universal App Example
 
@@ -230,8 +230,11 @@ token can be wired to the same inputs instead of a PAT.
 
 ### Optional Docker Hub Publishing
 
-Docker publishing is disabled by default. To enable it for a project that ships
-a Docker image, add a `Dockerfile` and configure these GitHub Actions settings:
+Pull requests build the root Dockerfile and exercise its non-root CLI with
+a read-only filesystem and networking disabled. The image uses the checked-out
+source and the npm lock. See the [usage example](../README.md#docker-image).
+Docker Hub publishing is disabled by default. To enable it, configure these
+GitHub Actions settings:
 
 | Setting              | Type               | Description                                                                           |
 | -------------------- | ------------------ | ------------------------------------------------------------------------------------- |
