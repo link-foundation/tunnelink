@@ -1,0 +1,36 @@
+https://github.com/link-foundation/tunnelink/issues/7
+We need to have a CLI cross platform tool, that will allow to setup any network configuration user needs.
+
+Configurable using links notation, .lenv, CLI options and so on.
+
+It also should support lots of protocols to actually be able to be a server/gateway/proxy for any protocols.
+
+User should have freedom of using tunnelink itself, or using it to configure required network configuration on top of existing tools.
+
+tunnelink CLI should also automatically test protocols, so no matter where user found himself, he can check which protocols working in current network environment, and which don't.
+
+That will allow user to quickly select a protocol to setup.
+
+We also should allow automatic link maintenance. We can start by using ssh protocol for a tunnel, if that protocol is broken or blocked or restricted and so on, we should be able to switch to another protocol and so on.
+
+We also should be able to wrap as many protocols inside each other as matryoshka doll as we like.
+
+So clearly, ssh, vless and other leading protocols should be supported.
+
+Our goal is provide user with the most simple and easy to use tool via CLI, TUI, API and so on.
+
+It also should support firewall features, so we can configure network access that is provided via the protocol link.
+
+Meaning we can have guard rails in all points of the network. So even local network can ensure traffic that must be mixed will be kept separate.
+
+Sometimes instead of restricting or allowing ports and protocols like TCP/UDP we should be able to establish multiple parallel links between tunnelink instances.
+
+We also should be able to wrap around any unsecured software in container and provide save and reliable access to it only from other trusted points in the network.
+
+We also need to support features similar to ngrok, reverse ssh proxies and so on, and also http/https proxies with certificates support.
+
+So that should be all in one software that is capable of configuration that is similar to most top software products, but using links notation and so on.
+
+So prefer associative solutions and components in all relevant places https://github.com/link-assistant/formal-ai/blob/main/docs/associative-tech-stack.md
+
+
