@@ -23,6 +23,7 @@ const commands = [
   'run',
 ];
 const behaviors = [
+  'clientPolicy',
   'nestedVLESS',
   'dnsVerification',
   'sites',
@@ -69,6 +70,7 @@ const files = [
   'experiments/forward-check.mjs',
   'experiments/cli-check.mjs',
   'experiments/secure-transport.mjs',
+  'experiments/client-check.mjs',
   'experiments/sites-check.mjs',
   'experiments/service-check.mjs',
   'experiments/linux-check.sh',

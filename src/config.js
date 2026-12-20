@@ -10,10 +10,12 @@ export const lists = [
   'deny',
   'via',
   'site',
+  'client',
   'direct',
   'domains',
   'destinations',
 ];
+const grouped = ['via', 'site', 'client'];
 export const fields = [
   'listen',
   'hostname',
@@ -111,9 +113,7 @@ function fromLinks(text) {
     );
     const entries = values.map((v) => v.id);
     if (lists.includes(id)) {
-      (data[id] ??= []).push(
-        ...(id === 'via' || id === 'site' ? [entries] : entries)
-      );
+      (data[id] ??= []).push(...(grouped.includes(id) ? [entries] : entries));
     } else {
       requireValue(
         !Object.hasOwn(data, id) && entries.length === 1,
@@ -375,6 +375,42 @@ export function webName(name) {
   );
   return name.toLowerCase();
 }
+function clientRows(c) {
+  requireValue(
+    c.client.length &&
+      !c.engine &&
+      !c.reverse &&
+      c.ca &&
+      c.key &&
+      c.cert &&
+      ['tls', 'https', 'vless'].includes(endpoint(c.listen).type),
+    'Client permissions require a native mutual TLS listener'
+  );
+  const sites = new Set((c.site ?? []).map(([name]) => name));
+  if (c.hostname) {
+    sites.add(c.hostname);
+  }
+  const seen = new Set();
+  return c.client.map((row) => {
+    requireValue(
+      Array.isArray(row) &&
+        typeof row[0] === 'string' &&
+        /^(?:[a-f0-9]{64}|(?:[a-f0-9]{2}:){31}[a-f0-9]{2})$/i.test(row[0]),
+      'Supply a SHA-256 client certificate fingerprint'
+    );
+    const fingerprint = row[0].replaceAll(':', '').toLowerCase();
+    const names = row.slice(1).map(webName);
+    requireValue(
+      !seen.has(fingerprint) &&
+        (sites.size
+          ? names.length && names.every((name) => sites.has(name))
+          : !names.length),
+      'Use one row per client with explicit web hostnames only for web routes'
+    );
+    seen.add(fingerprint);
+    return [fingerprint, ...names];
+  });
+}
 export function normalize(data = {}) {
   const c = {
     listen: 'tcp://127.0.0.1:8080',
@@ -425,6 +461,9 @@ export function normalize(data = {}) {
       return [name, row[1]];
     });
   }
+  if (c.client) {
+    c.client = clientRows(c);
+  }
   requireValue(c.allow.length, 'Allowlist cannot be empty');
   c.timeout = bounded(c.timeout, 120000);
   c.interval = bounded(c.interval, 3600000);
@@ -454,7 +493,7 @@ export function normalize(data = {}) {
 export function serialize(c, { privateData = false } = {}) {
   const lines = [];
   for (const [key, value] of Object.entries(c)) {
-    const rows = key === 'via' || key === 'site' ? value : [value];
+    const rows = grouped.includes(key) ? value : [value];
     for (const row of rows) {
       if (Array.isArray(row) && !row.length) {
         continue;

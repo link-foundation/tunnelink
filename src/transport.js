@@ -252,6 +252,20 @@ async function tunnel(stream, hop, to, c) {
   requireValue(protocol, 'Unsupported hop');
   return (await protocol(stream, hop, to)) ?? stream;
 }
+export function trustedClient(c, socket, name) {
+  if (!c.client) {
+    return true;
+  }
+  const raw = socket.authorized && socket.getPeerCertificate?.()?.raw;
+  if (!raw) {
+    return false;
+  }
+  const fingerprint = createHash('sha256').update(raw).digest('hex');
+  return c.client.some(
+    ([id, ...hosts]) =>
+      id === fingerprint && (name ? hosts.includes(name) : !hosts.length)
+  );
+}
 export function credentials(c) {
   return Object.fromEntries(
     ['ca', 'key', 'cert']

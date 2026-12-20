@@ -1,3 +1,4 @@
+import { checkClients } from './client-check.mjs';
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -68,6 +69,7 @@ async function encrypted() {
     ],
     { stdio: 'ignore' }
   );
+  await checkClients(dir, port, target);
   if (process.argv.includes('--docker')) {
     await container(key, cert);
   }

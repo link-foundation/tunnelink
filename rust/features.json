@@ -280,5 +280,11 @@
     "status": "complete",
     "evidence": "experiments/service-check.mjs",
     "assertion": "Verified DNS failure rolls back service installation"
+  },
+  "behavior.clientPolicy": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/client-check.mjs",
+    "assertion": "Verified client certificate isolation"
   }
 }

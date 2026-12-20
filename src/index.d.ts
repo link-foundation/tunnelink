@@ -24,6 +24,7 @@ export declare const delay: (ms: number) => Promise<void>;
 export interface Config {
   listen: string;
   hostname?: string;
+  client?: [string, ...string[]][];
   site?: [string, string][];
   target?: string;
   probe?: string;

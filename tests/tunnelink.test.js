@@ -422,6 +422,95 @@ describe('web publishing', () => {
     assert.throws(() => normalize({ listen: 'https://:password@localhost' }));
   });
 });
+describe('client certificate policy', () => {
+  it('retains explicit certificate permissions and refuses lossy exports', () => {
+    const id = 'ab'.repeat(32);
+    const host = 'one.example.org';
+    const { c } = options([
+      'serve',
+      '--listen',
+      'https://127.0.0.1:8443',
+      '--site',
+      `${host},http://127.0.0.1:3000`,
+      '--cert',
+      'web.crt',
+      '--key',
+      'web.key',
+      '--ca',
+      'ca.crt',
+      '--client',
+      `${Array(32).fill('AB').join(':')},${host.toUpperCase()}`,
+      '--client',
+      `${'12'.repeat(32)},${host}`,
+    ]);
+    assert.deepEqual(c.client, [
+      [id, host],
+      ['12'.repeat(32), host],
+    ]);
+    for (const format of ['lenv', 'yaml', 'json']) {
+      assert.deepEqual(
+        normalize(readConfig(render(c, format, privateData), format)),
+        c
+      );
+    }
+    assert.ok(
+      render(c, 'xml', privateData).includes(
+        `<client><fingerprint>${id}</fingerprint>`
+      )
+    );
+    assert.equal(
+      serialize(c)
+        .split('\n')
+        .filter((row) => row.startsWith('client:'))
+        .join('\n'),
+      'client: REDACTED REDACTED\nclient: REDACTED REDACTED'
+    );
+    for (const client of [
+      [],
+      [[]],
+      [[id]],
+      [
+        [id, host],
+        [id, host],
+      ],
+      [[id, 'other.example.org']],
+      [[id.slice(1), host]],
+    ]) {
+      assert.throws(() => normalize({ ...c, client }));
+    }
+    for (const override of [
+      { ca: '' },
+      { engine: 'rust' },
+      { listen: 'http://localhost' },
+    ]) {
+      assert.throws(() => normalize({ ...c, ...override }));
+    }
+    const stream = normalize({
+      listen: 'tls://127.0.0.1:8443',
+      target: 'tcp://127.0.0.1:3000',
+      cert: 'web.crt',
+      key: 'web.key',
+      ca: 'ca.crt',
+      client: [[id]],
+    });
+    for (const tool of [
+      'nginx',
+      'traefik',
+      'iptables',
+      'ssh',
+      'docker',
+      'xray',
+      'sing-box',
+      'caddy',
+      'ngrok',
+    ]) {
+      assert.throws(
+        () => render(stream, tool, privateData),
+        /client certificate/
+      );
+    }
+  });
+});
 describe('web routing', () => {
   it('keeps site pairs across flags, native storage and managed HTTPS exports', () => {
     const { c } = options([

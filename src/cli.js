@@ -38,6 +38,8 @@ const help = {
     'serve --hostname app.example.org --listen http://127.0.0.1:8080 --target http://127.0.0.1:3000 publishes one HTTP origin, including WebSocket upgrades. Use HTTPS with cert and key for Basic authentication. Point target at a loopback reverse SSH bind for a remote app. export ngrok writes v3 HTTPS endpoints with allow and deny policy.',
   site: 'Repeat --site HOST,ORIGIN to share a web listener. Each .lenv site row pairs a hostname with an HTTP(S) origin. serve --watch --config FILE reloads web routes and access rules. Use export caddy for automatic HTTPS or caddy-local for private certificates.',
   via: 'Repeat --via for parallel paths. Separate nested hops with commas. A .lenv via link lists hops in order. A successful end-to-end probe enables each path. Failed paths are penalized.',
+  client:
+    'Use --client SHA256,HOST or a client row for each permitted certificate. Include every authorized hostname for web routes, and only the fingerprint on other mutual TLS listeners. Requires cert, key and ca. Unlisted clients are refused.',
   firewall:
     'Firewall allow and deny are source CIDR lists. Deny wins. Default loopback only. destinations are explicit TCP URLs for proxy requests. Add a ca to TLS listeners for mutual authentication.',
   ssh: 'ssh://user@host:22?pin=SHA256%3A... requires a verified host fingerprint and --identity FILE or a private configuration password. reverse uses --reverse tcp://host:port on the SSH server. To reverse UDP use udp:// addresses for both reverse and target with a Tunnelink relay. Established reverse bindings retry after interval milliseconds on disconnect.',
@@ -121,11 +123,10 @@ export function options(argv) {
   };
 }
 function parseHops(opts, arg) {
-  if (opts.site) {
-    opts.site = opts.site.map((value) => value.split(','));
-  }
-  if (opts.via) {
-    opts.via = opts.via.map((value) => value.split(','));
+  for (const key of ['site', 'client', 'via']) {
+    if (opts[key]) {
+      opts[key] = opts[key].map((value) => value.split(','));
+    }
   }
   if (arg?.startsWith('vless://')) {
     opts.via = [arg];

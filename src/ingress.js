@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { address, allowed, normalize, requireValue } from './config.js';
 import { inspector } from './inspector.js';
 import { webOrigins } from './sites.js';
-import { credentials, equal } from './transport.js';
+import { credentials, equal, trustedClient } from './transport.js';
 
 // Strip hop-specific fields in both directions. Never trust a client's
 // forwarding chain or expose credentials consumed at the edge to the app.
@@ -34,6 +34,11 @@ function status(req, c, listen, origin) {
   }
   if (!origin) {
     return 421;
+  }
+  if (
+    !trustedClient(c, req.socket, req.headers.host.split(':')[0].toLowerCase())
+  ) {
+    return 403;
   }
   if (!req.url.startsWith('/') || req.url.startsWith('//')) {
     return 400;
@@ -218,6 +223,10 @@ export async function ingress(c, listen, inspect) {
       requireValue(
         ['listen', 'ca', 'key', 'cert'].every((key) => c[key] === next[key]),
         'Restart to change the listener or TLS settings'
+      );
+      requireValue(
+        !c.client || next.client,
+        'Restart to remove client restrictions'
       );
       const updated = routes(next, listen);
       recorder?.controls.clear();

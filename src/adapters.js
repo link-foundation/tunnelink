@@ -174,7 +174,12 @@ function xml(c) {
   const nested = (key, row) =>
     key === 'site'
       ? `<hostname>${escape(row[0])}</hostname><target>${escape(row[1])}</target>`
-      : row.map((v) => `<hop>${escape(v)}</hop>`).join('');
+      : key === 'client'
+        ? `<fingerprint>${escape(row[0])}</fingerprint>${row
+            .slice(1)
+            .map((v) => `<hostname>${escape(v)}</hostname>`)
+            .join('')}`
+        : row.map((v) => `<hop>${escape(v)}</hop>`).join('');
   const values = Object.entries(c).flatMap(([key, value]) =>
     (Array.isArray(value) ? value : [value]).map(
       (item) =>
@@ -234,6 +239,10 @@ export function render(c, tool = 'lenv', { privateData = false } = {}) {
         'caddy-local',
       ].includes(tool),
     'Stream adapters cannot enforce hostname routing'
+  );
+  requireValue(
+    !c.client || ['xml', 'json', 'yaml'].includes(tool),
+    'This adapter cannot enforce client certificate permissions'
   );
   validateStream(tool, c, l, t);
   if (adapters.has(tool)) {

@@ -7,8 +7,21 @@ import dgram from 'node:dgram';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readFileSync } from 'node:fs';
-import { address, allowed, endpoint, requireValue } from './config.js';
-import { credentials, dial, incoming, login, take } from './transport.js';
+import {
+  address,
+  allowed,
+  endpoint,
+  normalize,
+  requireValue,
+} from './config.js';
+import {
+  credentials,
+  dial,
+  incoming,
+  login,
+  take,
+  trustedClient,
+} from './transport.js';
 
 function paths(c) {
   return c.via.length ? c.via : [[]];
@@ -386,6 +399,9 @@ function checkBindings(c) {
   return listener;
 }
 export async function serve(c, { adapters, inspect = false } = {}) {
+  if (Object.hasOwn(c, 'client')) {
+    c = normalize(c);
+  }
   const listener = checkBindings(c);
   if (adapters) {
     requireValue(!c.engine && adapters instanceof Map);
@@ -407,7 +423,7 @@ export async function serve(c, { adapters, inspect = false } = {}) {
   const sockets = new Set();
   const accept = (socket) => {
     socket.on('error', () => socket.destroy());
-    if (!allowed(c, socket.remoteAddress)) {
+    if (!allowed(c, socket.remoteAddress) || !trustedClient(c, socket)) {
       socket.destroy();
       return;
     }
@@ -508,6 +524,7 @@ async function bindReverse(c) {
 
 // Keep established bindings alive across relay restarts with a bounded retry rate.
 export async function reverse(c) {
+  requireValue(!c.client);
   checkBindings(c);
   let binding = await bindReverse(c);
   const controller = new AbortController();
