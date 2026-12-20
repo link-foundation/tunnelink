@@ -55,6 +55,10 @@ try {
     );
     const [result] = await testPaths(c);
     assert.equal(result.ok, true, engine);
+    if (engine === 'sing-box' && process.argv.includes('--tun')) {
+      const { verifyRoutes } = await import('./routing-check.mjs');
+      await verifyRoutes(c);
+    }
     console.log(
       `${engine} accepted the configuration and forwarded an HTTP probe`
     );

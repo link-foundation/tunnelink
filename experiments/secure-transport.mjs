@@ -9,6 +9,8 @@ import ssh from 'ssh2';
 import { normalize, serve, reverse } from '../src/tunnelink.js';
 import { dial, take } from '../src/transport.js';
 import { endpoint } from '../src/config.js';
+import { runContainer } from '../src/system.js';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createHash } from 'node:crypto';
 
 const root = mkdtempSync(join(tmpdir(), 'tunnelink-'));
@@ -63,6 +65,9 @@ async function encrypted() {
     ],
     { stdio: 'ignore' }
   );
+  if (process.argv.includes('--docker')) {
+    await container(key, cert);
+  }
   for (const protocol of [
     'https',
     'vless://11111111-2222-3333-4444-555555555555',
@@ -81,6 +86,55 @@ async function encrypted() {
     } finally {
       gateway.close();
     }
+  }
+}
+async function container(key, cert) {
+  const localPort = await port();
+  const c = normalize({
+    image: 'tunnelink-fixture:local',
+    containerPort: 8080,
+    target: `tcp://127.0.0.1:${localPort}`,
+    listen: `tls://127.0.0.1:${await port()}`,
+    key,
+    cert,
+    ca: cert,
+    timeout: 2000,
+  });
+  const proc = runContainer(c);
+  let gateway;
+  try {
+    let ports;
+    for (let i = 0; i < 60; i++) {
+      ports = execFileSync(
+        'docker',
+        ['ps', '--filter', `ancestor=${c.image}`, '--format', '{{.Ports}}'],
+        { encoding: 'utf8' }
+      ).trim();
+      if (ports) {
+        break;
+      }
+      await delay(100);
+    }
+    assert.equal(ports, `127.0.0.1:${localPort}->8080/tcp`);
+    gateway = await serve(c);
+    const http = async (client) => {
+      const sock = await dial([], endpoint(c.listen), client);
+      try {
+        sock.write('GET / HTTP/1.0\r\nHost: localhost\r\n\r\n');
+        assert.match((await take(sock, 12)).toString(), /^HTTP\/1\.[01] 200/);
+      } finally {
+        sock.destroy();
+      }
+    };
+    await http(c);
+    await assert.rejects(http({ ...c, key: undefined, cert: undefined }));
+    console.log(
+      'Verified Docker loopback publication and client certificate enforcement'
+    );
+  } finally {
+    gateway?.close();
+    proc.close();
+    await proc.closed;
   }
 }
 async function secureShell() {

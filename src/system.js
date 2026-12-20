@@ -1,6 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  openSync,
+  closeSync,
+  unlinkSync,
+} from 'node:fs';
 import { networkInterfaces, release } from 'node:os';
+import { join } from 'node:path';
 import { once } from 'node:events';
 import net from 'node:net';
 import dgram from 'node:dgram';
@@ -214,28 +223,74 @@ export async function install(c) {
     check('sing-box', engineArgs('sing-box', true), input) !== null,
     'Configuration rejected'
   );
-  mkdirSync('/etc/tunnelink', { recursive: true, mode: 0o700 });
-  writeFileSync(
-    '/etc/tunnelink/service.lenv',
-    serialize(configured, { privateData: true }),
-    { flag: 'wx', mode: 0o600 }
+  requireValue(
+    check('systemctl', ['cat', 'tunnelink.service']) === null,
+    'Existing Tunnelink unit found'
   );
-  writeFileSync('/etc/systemd/system/tunnelink.service', serviceUnit(), {
-    flag: 'wx',
-    mode: 0o644,
-  });
-  for (const args of [
-    ['daemon-reload'],
-    ['enable', '--now', 'tunnelink'],
-    ['is-active', 'tunnelink'],
-  ]) {
-    requireValue(check('systemctl', args) !== null, 'Failed systemd operation');
-  }
-  for (let round = 0; round < 30; round++) {
-    await delay(500);
-    if (networkInterfaces().tunnelink?.length) {
-      return diagnose(c);
+  requireValue(
+    !networkInterfaces().tunnelink,
+    'Tunnel interface already exists'
+  );
+  return installService(
+    configured,
+    '/etc',
+    (args) => check('systemctl', args) !== null,
+    async () => {
+      for (let round = 0; round < 30; round++) {
+        await delay(500);
+        if (networkInterfaces().tunnelink?.length) {
+          const status = await diagnose(c);
+          requireValue(status.service, 'Service exited');
+          return status;
+        }
+      }
+      requireValue(false, 'Tunnel failed to start');
+    }
+  );
+}
+
+// Keep ownership of each newly created file until startup has been verified.
+export async function installService(config, etc, systemctl, verify) {
+  const created = [];
+  let enabling = false;
+  function create(path, content, mode) {
+    const fd = openSync(join(etc, path), 'wx', mode);
+    created.push(join(etc, path));
+    try {
+      writeFileSync(fd, content);
+    } finally {
+      closeSync(fd);
     }
   }
-  throw new Error('Tunnel failed to start');
+  mkdirSync(join(etc, 'tunnelink'), { recursive: true, mode: 0o700 });
+  try {
+    create(
+      'tunnelink/service.lenv',
+      serialize(config, { privateData: true }),
+      0o600
+    );
+    create('systemd/system/tunnelink.service', serviceUnit(), 0o644);
+    requireValue(systemctl(['daemon-reload']), 'Failed systemd reload');
+    enabling = true;
+    requireValue(
+      systemctl(['enable', '--now', 'tunnelink']),
+      'Failed service enablement'
+    );
+    requireValue(systemctl(['is-active', 'tunnelink']), 'Service is inactive');
+    return await verify();
+  } catch (error) {
+    if (enabling) {
+      requireValue(
+        systemctl(['disable', '--now', 'tunnelink']),
+        'Rollback failed. Disable tunnelink manually and inspect the service files'
+      );
+    }
+    for (const file of created.reverse()) {
+      unlinkSync(file);
+    }
+    if (created.length === 2) {
+      systemctl(['daemon-reload']);
+    }
+    throw error;
+  }
 }

@@ -28,7 +28,8 @@ jobs:
         node --test --test-timeout=30000 tests/tunnelink.test.js &&
         node experiments/cli-check.mjs &&
         node experiments/secure-transport.mjs &&
-        node experiments/forward-check.mjs
+        node experiments/forward-check.mjs &&
+        bash experiments/linux-check.sh
       parity-command: node scripts/forward-gate.mjs --strict
       translation-command: node scripts/forward-gate.mjs --check
 

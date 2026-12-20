@@ -23,6 +23,7 @@ const commands = [
 ];
 const native = ['tcp', 'udp', 'cidr', 'refusal', 'shutdown'];
 const files = [
+  'bin/tunnelink.js',
   'src/config.js',
   'src/tunnelink.js',
   'src/gateway.js',
@@ -42,6 +43,10 @@ const files = [
   'experiments/forward-check.mjs',
   'experiments/cli-check.mjs',
   'experiments/secure-transport.mjs',
+  'experiments/service-check.mjs',
+  'experiments/linux-check.sh',
+  'experiments/vpn-check.mjs',
+  'experiments/routing-check.mjs',
   'scripts/forward-gate.mjs',
 ];
 const inventory = JSON.parse(read('rust/features.json'));

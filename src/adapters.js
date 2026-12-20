@@ -121,6 +121,7 @@ export function containerArgs(c) {
   return [
     'run',
     '--rm',
+    '--init',
     '--cap-drop=ALL',
     '--security-opt=no-new-privileges',
     '-p',
