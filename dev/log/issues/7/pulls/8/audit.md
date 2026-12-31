@@ -173,7 +173,7 @@ One emulated restart needed a second systemd attempt. The original log showed an
 
 ## Isolated boot test
 
-Run [boot-check.sh](../../../../../experiments/boot-check.sh) as a regular user on Ubuntu 24.04 arm64 with project dependencies installed. It uses systemd 255, Node 24, npm, sing-box 1.14.10, iproute2, busybox-static, zstd, e2fsprogs and qemu-system-arm. Supply a readable arm64 generic kernel and its matching modules. The run used the Ubuntu 6.8.0-31-generic image and modules extracted from the distribution packages in a private directory. For example, with both packages extracted under `guest`, run
+Run [boot-check.sh](../../../../../../experiments/boot-check.sh) as a regular user on Ubuntu 24.04 arm64 with project dependencies installed. It uses systemd 255, Node 24, npm, sing-box 1.14.10, iproute2, busybox-static, zstd, e2fsprogs and qemu-system-arm. Supply a readable arm64 generic kernel and its matching modules. The run used the Ubuntu 6.8.0-31-generic image and modules extracted from the distribution packages in a private directory. For example, with both packages extracted under `guest`, run
 
 ```sh
 bash experiments/boot-check.sh guest/boot/vmlinuz-6.8.0-31-generic \
