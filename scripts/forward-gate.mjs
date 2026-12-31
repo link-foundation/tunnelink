@@ -27,6 +27,8 @@ const behaviors = [
   'httpHealth',
   'replicas',
   'mixedMigration',
+  'xrayProxy',
+  'xrayDns',
   'gatewayReload',
   'relayPaths',
   'protocolFailover',

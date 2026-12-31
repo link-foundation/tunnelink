@@ -166,15 +166,95 @@ function vlessLink(out, server = out, user = out) {
   }
   return link.href;
 }
+function onlyKeys(obj, keys) {
+  return Object.keys(obj).every((key) => keys.includes(key));
+}
+function xrayProxyStream(type, stream = {}) {
+  const tls = stream.security === 'tls';
+  requireValue(
+    onlyKeys(stream, ['network', 'security', 'tlsSettings', 'sockopt']) &&
+      onlyKeys(stream.sockopt ?? {}, ['dialerProxy']) &&
+      ['tcp', 'raw', undefined].includes(stream.network) &&
+      (tls ? type === 'http' : [undefined, 'none'].includes(stream.security)) &&
+      (!stream.tlsSettings ||
+        (tls &&
+          onlyKeys(stream.tlsSettings, ['serverName', 'useSystemCA']) &&
+          [true, false, undefined].includes(stream.tlsSettings.useSystemCA))),
+    'Unsupported Xray proxy settings'
+  );
+  return tls
+    ? { tls: { enabled: true, server_name: stream.tlsSettings?.serverName } }
+    : {};
+}
+function xrayServer(settings) {
+  const flat = settings.address !== undefined;
+  const servers = flat ? [settings] : settings.servers;
+  requireValue(
+    Array.isArray(servers) &&
+      servers.length === 1 &&
+      (flat || onlyKeys(settings, ['servers'])),
+    'Unsupported Xray proxy settings'
+  );
+  const [server] = servers;
+  const users = flat ? [server] : (server.users ?? []);
+  const auth = ['user', 'pass', 'level', 'email'];
+  requireValue(
+    onlyKeys(server, ['address', 'port', ...(flat ? auth : ['users'])]) &&
+      Array.isArray(users) &&
+      users.length <= 1 &&
+      (flat || !users.length || onlyKeys(users[0], auth)),
+    'Ambiguous Xray proxy server or user'
+  );
+  const { user, pass } = users[0] ?? {};
+  requireValue(!pass || user, 'Supply a proxy username');
+  return {
+    server: server.address,
+    server_port: server.port,
+    username: user,
+    password: pass,
+  };
+}
+function xrayProxy({ settings, streamSettings, protocol: type }) {
+  const link = proxyLink({
+    type,
+    ...xrayServer(settings),
+    ...xrayProxyStream(type, streamSettings),
+  });
+  if (
+    streamSettings?.security !== 'tls' ||
+    streamSettings.tlsSettings?.useSystemCA
+  ) {
+    return link;
+  }
+  // Xray defaults to bundled trust. Never silently enable additional roots.
+  const uri = new URL(link);
+  uri.searchParams.set('useSystemCA', 'false');
+  return uri.href;
+}
 function xrayLinks(out) {
   requireValue(!out.proxySettings, 'Unsupported Xray proxy settings');
   const detour = out.streamSettings?.sockopt?.dialerProxy;
-  return out.settings.vnext.flatMap((server) =>
-    server.users.map((user) => ({
-      tag: out.tag,
-      detour,
-      link: vlessLink(out, server, user),
-    }))
+  const path = { tag: out.tag, detour };
+  if (out.protocol !== 'vless') {
+    return [{ ...path, link: xrayProxy(out) }];
+  }
+  const { settings } = out;
+  const servers =
+    settings.address === undefined
+      ? settings.vnext
+      : [{ ...settings, users: [settings] }];
+  requireValue(
+    !settings.address || !settings.vnext,
+    'Ambiguous Xray VLESS server'
+  );
+  return servers.flatMap((server) =>
+    server.users.map((user) => {
+      requireValue(
+        !user.reverse && (!user.encryption || user.encryption === 'none'),
+        'Unsupported Xray VLESS user settings'
+      );
+      return { ...path, link: vlessLink(out, server, user) };
+    })
   );
 }
 function validateProxy(out) {
@@ -223,7 +303,8 @@ function proxyLink(out) {
   link.password = encodeURIComponent(out.password ?? '');
   return link.href;
 }
-function importPaths(outbounds, endpoints = [], pool) {
+function importPaths(profile, pool) {
+  const { outbounds = [], endpoints = [] } = profile;
   const tags = [...outbounds, ...endpoints].map((o) => o.tag).filter(Boolean);
   requireValue(new Set(tags).size === tags.length, 'Duplicate outbound tag');
   const links = new Map();
@@ -231,7 +312,7 @@ function importPaths(outbounds, endpoints = [], pool) {
     .filter((e) => e.type === 'wireguard')
     .map((e) => ({ tag: e.tag, link: wireGuardLink(e) }));
   for (const out of outbounds) {
-    if (out.protocol === 'vless') {
+    if (['vless', 'socks', 'http'].includes(out.protocol)) {
       candidates.push(...xrayLinks(out));
     } else if (['vless', 'http', 'socks', 'ssh'].includes(out.type)) {
       candidates.push({
@@ -255,12 +336,42 @@ function importPaths(outbounds, endpoints = [], pool) {
       links.set(candidate.tag, candidate);
     }
   }
-  return orderPaths(pool, candidates, parents, links);
+  const leaves = candidates.filter((o) => !parents.has(o.tag));
+  const paths = orderPaths(pool, leaves, candidates.length, links);
+  if (profile.routing?.balancers?.length) {
+    checkXrayPool(profile, leaves);
+  }
+  return paths;
 }
-function orderPaths(pool, candidates, parents, links) {
+// Xray selectors are prefixes. Selecting a detour separately could let a
+// request leave the chain early. Never add candidates excluded by the source.
+function checkXrayPool({ routing, observatory, outbounds }, leaves) {
+  const [pool] = routing.balancers;
+  const paths = new Set(leaves.map((o) => o.tag));
+  const matches = (selectors) =>
+    Array.isArray(selectors) &&
+    selectors.length &&
+    selectors.every((prefix) => typeof prefix === 'string') &&
+    outbounds.every(
+      ({ tag }) =>
+        paths.has(tag) === selectors.some((prefix) => tag?.startsWith(prefix))
+    );
+  requireValue(
+    routing.balancers.length === 1 &&
+      pool.tag &&
+      leaves.every((o) => o.tag) &&
+      !pool.fallbackTag &&
+      matches(pool.selector) &&
+      (!observatory || matches(observatory.subjectSelector)) &&
+      (routing.rules ?? []).every(
+        (rule) => !rule.balancerTag || rule.balancerTag === pool.tag
+      ),
+    'Cannot preserve Xray pool membership'
+  );
+}
+function orderPaths(pool, leaves, count, links) {
   const visited = new Set();
   const via = [];
-  const leaves = candidates.filter((o) => !parents.has(o.tag));
   for (const leaf of leaves) {
     const chain = [];
     const seen = new Set();
@@ -278,7 +389,7 @@ function orderPaths(pool, candidates, parents, links) {
     }
     via.push(chain.reverse());
   }
-  requireValue(visited.size === candidates.length, 'Cyclic proxy detour');
+  requireValue(visited.size === count, 'Cyclic proxy detour');
   if (pool) {
     const byTag = new Map(leaves.map((leaf, i) => [leaf.tag, via[i]]));
     const order = pool.outbounds;
@@ -332,7 +443,7 @@ function importCandidates(data) {
       (!pool || !data.route?.final || data.route.final === pool.tag),
     'Ambiguous URLTest pool'
   );
-  const via = importPaths(outbounds, data.endpoints, pool);
+  const via = importPaths(data, pool);
   const result = { via, direct: [], domains: [] };
   importHealth(
     result,

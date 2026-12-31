@@ -282,6 +282,12 @@ export function credentials(c) {
 export async function dial(chain, to, c, signal) {
   signal?.throwIfAborted();
   const steps = [...chain.map(endpoint), to];
+  requireValue(
+    steps.every(
+      (hop) => hop.type !== 'https' || hop.options.useSystemCA !== 'false'
+    ),
+    'Bundled proxy roots require Xray'
+  );
   const first = steps[0];
   const socket = net.connect({
     host: first.host,

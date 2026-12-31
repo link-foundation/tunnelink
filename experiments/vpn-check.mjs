@@ -1,5 +1,8 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { createSecureServer } from 'node:http2';
@@ -35,6 +38,8 @@ const pem = execFileSync(
     '-nodes',
     '-subj',
     `/CN=${name}`,
+    '-addext',
+    `subjectAltName=DNS:${name}`,
     '-days',
     '1',
     '-keyout',
@@ -87,32 +92,69 @@ async function verifyMigration(engine) {
     `Verified REALITY and Vision migration from ${source} to ${engine}`
   );
 }
-async function verifyMixed(vless) {
+async function verifyHttps(vless, source, engine) {
+  const root = mkdtempSync(join(tmpdir(), 'tunnelink-proxy-'));
+  const original = process.env.SSL_CERT_FILE;
+  try {
+    const key = join(root, 'proxy.pem');
+    const cert = join(root, 'ca.pem');
+    writeFileSync(key, pem, { mode: 0o600 });
+    writeFileSync(
+      cert,
+      pem.subarray(pem.indexOf('-----BEGIN CERTIFICATE-----'))
+    );
+    process.env.SSL_CERT_FILE = cert;
+    await verifyMixed(vless, 'https', source, engine, { key, cert });
+  } finally {
+    if (original === undefined) {
+      delete process.env.SSL_CERT_FILE;
+    } else {
+      process.env.SSL_CERT_FILE = original;
+    }
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+async function verifyMixed(vless, scheme, source, engine, credentials) {
   const temp = createServer();
   const listenAt = await listen(temp);
   await new Promise((resolve) => temp.close(resolve));
-  const socks = `socks5://fixture:p%40ss@127.0.0.1:${listenAt}`;
+  const listener = `${scheme}://fixture:p%40ss@127.0.0.1:${listenAt}`;
+  const via = credentials ? `${listener}?sni=${name}` : listener;
   const proxy = await serve(
-    normalize({ listen: socks, target: `tcp://127.0.0.1:${port}` })
+    normalize({
+      ...credentials,
+      listen: listener,
+      target: `tcp://127.0.0.1:${port}`,
+    })
   );
   try {
-    const profile = render(
-      normalize({ via: [[socks, vless]], probe }),
-      'sing-box',
-      { privateData: true }
-    );
-    const migrated = normalize({ ...readConfig(profile), engine: 'sing-box' });
+    const profile = render(normalize({ via: [[via, vless]], probe }), source, {
+      privateData: true,
+    });
+    const migrated = normalize({ ...readConfig(profile), engine });
     const before = requests;
     const [valid] = await testPaths(migrated);
-    assert.ok(valid.ok && requests > before);
+    assert.ok(valid.ok && requests > before, `${scheme} via ${engine}`);
     const after = requests;
     const [bad] = await testPaths({
       ...migrated,
-      via: [[socks.replace('p%40ss', 'wrong'), vless]],
+      via: [[via.replace('p%40ss', 'wrong'), vless]],
     });
     assert.equal(bad.ok, false);
+    if (credentials) {
+      const [wrongName] = await testPaths({
+        ...migrated,
+        via: [[via.replace(name, 'wrong.invalid'), vless]],
+      });
+      assert.equal(wrongName.ok, false);
+    }
     assert.equal(requests, after);
-    console.log('Verified mixed SOCKS5 and VLESS migration with sing-box');
+    console.log(
+      scheme === 'socks5'
+        ? 'Verified mixed SOCKS5 and VLESS migration'
+        : `Verified mixed ${scheme.toUpperCase()} and VLESS migration`,
+      `from ${source} to ${engine}`
+    );
   } finally {
     proxy.close();
   }
@@ -196,8 +238,13 @@ try {
     console.log(
       `Verified nested VLESS forwarding and rejection at either hop with ${engine}`
     );
+    const source = engine === 'xray' ? 'sing-box' : 'xray';
+    await verifyHttps(good[0], source, engine);
+    for (const scheme of ['socks5', 'http']) {
+      await verifyMixed(good[0], scheme, source, engine);
+    }
     if (engine === 'sing-box') {
-      await verifyMixed(good[0]);
+      await verifyMixed(good[0], 'socks5', engine, engine);
       await verifyRoutes(c, tun);
     }
     console.log(

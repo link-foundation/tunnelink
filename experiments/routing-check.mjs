@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { networkInterfaces } from 'node:os';
 import { readlinkSync } from 'node:fs';
-import { execFileSync, spawnSync, execFile } from 'node:child_process';
+import { execFileSync, spawnSync, execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import dgram from 'node:dgram';
 import { once } from 'node:events';
@@ -18,6 +18,60 @@ export function prepareNetwork() {
   ip('addr', 'add', '198.51.100.1/24', 'dev', 'fixture0');
   ip('link', 'set', 'fixture0', 'up');
   ip('route', 'add', 'default', 'dev', 'fixture0');
+}
+
+// Route a local DNS client into Xray's built-in resolver. Keep the generated
+// upstream DNS server and VLESS path unchanged. No system DNS changes.
+async function xrayDns(c) {
+  const listener = dgram.createSocket('udp4');
+  listener.bind(0, '127.0.0.1');
+  await once(listener, 'listening');
+  const { port } = listener.address();
+  await new Promise((resolve) => listener.close(resolve));
+  const data = JSON.parse(
+    render({ ...c, via: [c.via.at(-1)] }, 'xray', { privateData: true })
+  );
+  data.inbounds = [
+    {
+      tag: 'lookup',
+      protocol: 'dokodemo-door',
+      listen: '127.0.0.1',
+      port,
+      settings: { address: '192.0.2.53', port: 53, network: 'udp' },
+    },
+  ];
+  data.outbounds.push({ tag: 'resolver', protocol: 'dns' });
+  data.routing.rules.unshift({
+    type: 'field',
+    inboundTag: ['lookup'],
+    outboundTag: 'resolver',
+  });
+  const child = spawn('xray', ['run', '-config', 'stdin:'], {
+    stdio: ['pipe', 'ignore', 'ignore'],
+  });
+  const closed = once(child, 'close');
+  child.stdin.on('error', () => {});
+  child.stdin.end(JSON.stringify(data));
+  try {
+    const check = {
+      ...c,
+      dnsResolver: `udp://127.0.0.1:${port}`,
+      timeout: 1000,
+    };
+    let result;
+    for (let i = 0; i < 5; i++) {
+      await delay(100);
+      assert.equal(child.exitCode, null);
+      result = await diagnose(check);
+      if (result.dnsCheck === 'matched') {
+        break;
+      }
+    }
+    assert.equal(result.dnsCheck, 'matched');
+  } finally {
+    child.kill();
+    await closed;
+  }
 }
 
 export async function verifyRoutes(config, tun) {
@@ -76,6 +130,10 @@ export async function verifyRoutes(config, tun) {
         error.code === 1 && JSON.parse(error.stdout).dnsCheck === 'mismatch'
     );
     console.log('Verified DNS match, mismatch and redaction');
+    const before = queries;
+    await xrayDns(c);
+    assert.ok(queries > before);
+    console.log('Verified Xray UDP resolver address and port through VLESS');
     if (!tun) {
       return;
     }

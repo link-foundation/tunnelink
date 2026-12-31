@@ -105,6 +105,10 @@ function outbound(value, tag, detour) {
     };
   }
   if (h.type === 'https') {
+    requireValue(
+      h.options.useSystemCA !== 'false',
+      'Bundled proxy roots require Xray'
+    );
     out.type = 'http';
     out.tls = { enabled: true, server_name: h.options.sni ?? h.host };
   }
@@ -208,8 +212,43 @@ export function singBox(c, { tun = true } = {}) {
     },
   };
 }
+function xrayProxy(h, tag, previous) {
+  const secure = h.type === 'https';
+  requireValue(
+    Object.keys(h.options).every(
+      (key) => secure && ['sni', 'useSystemCA'].includes(key)
+    ) &&
+      [undefined, 'true', 'false'].includes(h.options.useSystemCA) &&
+      (!h.path || h.path.split('?')[0] === '/'),
+    'Unsupported Xray proxy options'
+  );
+  return {
+    tag,
+    protocol: h.type === 'socks5' ? 'socks' : 'http',
+    settings: {
+      address: h.host,
+      port: h.port,
+      user: h.user || undefined,
+      pass: h.user ? h.password : undefined,
+    },
+    streamSettings: {
+      network: 'tcp',
+      security: secure ? 'tls' : 'none',
+      tlsSettings: secure
+        ? {
+            serverName: h.options.sni ?? h.host,
+            useSystemCA: h.options.useSystemCA !== 'false',
+          }
+        : undefined,
+      sockopt: previous ? { dialerProxy: previous } : undefined,
+    },
+  };
+}
 function xrayHop(value, tag, previous) {
   const h = endpoint(value);
+  if (['socks5', 'http', 'https'].includes(h.type)) {
+    return xrayProxy(h, tag, previous);
+  }
   requireValue(h.type === 'vless');
   const tls = security(h);
   const securityMode = h.options.security ?? 'tls';
@@ -264,6 +303,13 @@ function xrayPath(chain, i) {
   // Xray's default outbound must also traverse the entire chain.
   return hops.reverse();
 }
+function xrayDNS({ type, server, server_port: port, path }) {
+  requireValue(type !== 'tls', 'Xray does not support DNS over TLS');
+  // The classic resolver takes a numeric address. A UDP URL is treated as a hostname.
+  return type === 'udp'
+    ? { address: server, port }
+    : `${type}://${address(server)}:${port}${path ?? ''}`;
+}
 export function xray(c) {
   const listen = endpoint(c.listen);
   requireValue(
@@ -301,9 +347,7 @@ export function xray(c) {
     ],
     outbounds: [...paths, { protocol: 'freedom', tag: 'direct' }],
     dns: {
-      servers: [
-        `${server.type}://${address(server.server)}:${server.server_port}${server.path ?? ''}`,
-      ],
+      servers: [xrayDNS(server)],
     },
     observatory: {
       subjectSelector: ['path-'],

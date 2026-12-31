@@ -58,6 +58,7 @@ const help = {
     'export TOOL --output FILE writes private lenv, yaml, json, xml, nginx, traefik, iptables, ssh, docker, ngrok, caddy, caddy-local, sing-box or xray. Console output is always redacted. migrate --output FILE saves private .lenv.',
   migration:
     'Migrate sing-box paths with SOCKS5, HTTP(S), SSH or VLESS hops and separate WireGuard peers. A single URLTest pool must list every complete path exactly once. Review imported health URLs and intervals before running.',
+  xray: 'Xray supports ordered VLESS, SOCKS5 and HTTP(S) proxy hops. Balancer and observatory selectors must cover exactly the complete paths. HTTPS proxies use system trust by default. Imported useSystemCA=false requires Xray. Use numeric UDP, TCP or HTTPS DNS endpoints. DNS over TLS needs sing-box.',
   rules:
     'migrate --config profile.json --rule-set TAG=FILE --output private.lenv imports an explicitly supplied direct rule set. Repeat for more tags. JSON source works with any extension. Compiled SRS needs sing-box on PATH.',
   install:

@@ -28,6 +28,7 @@ sudo systemd-run --wait --pipe --collect --working-directory="$PWD" \
   --uid="$(id -u)" --gid="$(id -g)" \
   --property='AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE' \
   --property=PrivateNetwork=yes --property=TemporaryFileSystem=/run \
+  --property=TemporaryFileSystem=/var/tmp:rw,mode=1777,size=4M --setenv=TMPDIR=/var/tmp \
   --property=ProtectSystem=strict --property=NoNewPrivileges=yes \
   --property='CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE' \
   --setenv="HOST_NETNS=$(readlink /proc/self/ns/net)" --setenv="PATH=$root:$PATH" "$(command -v node)" experiments/vpn-check.mjs --tun &

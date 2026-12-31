@@ -828,7 +828,105 @@ describe('VPN pool migration', () => {
     data.outbounds[1].type = 'unsupported';
     assert.throws(() => readConfig(JSON.stringify(data)), /pool/);
   });
-
+});
+describe('Xray pool migration', () => {
+  it('preserves mixed Xray hops in both server formats and refuses lost settings', async () => {
+    const socks = 'socks5://test%40name:p%3Ass%2Fword@[::1]:1080';
+    const http = 'https://test:pass@proxy.invalid:8443?sni=edge.invalid';
+    const c = normalize({
+      via: [
+        [socks, http, link.replace('&flow=', '&type=tcp&flow=')],
+        ['http://plain.invalid'],
+      ],
+    });
+    const data = JSON.parse(render(c, 'xray', privateData));
+    const [leaf, middle, first] = data.outbounds;
+    assert.equal(leaf.streamSettings.sockopt.dialerProxy, middle.tag);
+    assert.equal(middle.streamSettings.sockopt.dialerProxy, first.tag);
+    assert.equal(middle.streamSettings.tlsSettings.serverName, 'edge.invalid');
+    assert.equal(first.settings.user, 'test@name');
+    assert.equal(first.settings.pass, 'p:ss/word');
+    assert.doesNotMatch(render(c, 'xray'), /invalid|pass|test/);
+    const restored = () => normalize(readConfig(JSON.stringify(data)));
+    const original = restored();
+    assert.deepEqual(original.via[0].map(endpoint), c.via[0].map(endpoint));
+    assert.equal(endpoint(original.via[1][0]).type, 'http');
+    const { address, port, user, pass } = first.settings;
+    const users = [{ user, pass }];
+    first.settings = { servers: [{ address, port, users }] };
+    const server = leaf.settings.vnext[0];
+    leaf.settings = {
+      address: server.address,
+      port: server.port,
+      ...server.users[0],
+    };
+    assert.deepEqual(restored(), original);
+    users.push(users[0]);
+    assert.throws(restored);
+    users.pop();
+    first.streamSettings.security = 'tls';
+    assert.throws(restored);
+    first.streamSettings.security = 'none';
+    assert.equal(middle.streamSettings.tlsSettings.useSystemCA, true);
+    delete middle.streamSettings.tlsSettings.useSystemCA;
+    const bundled = restored();
+    assert.equal(endpoint(bundled.via[0][1]).options.useSystemCA, 'false');
+    const again = JSON.parse(render(bundled, 'xray', privateData));
+    assert.equal(
+      again.outbounds[1].streamSettings.tlsSettings.useSystemCA,
+      false
+    );
+    assert.throws(() => render(bundled, 'sing-box', privateData), /roots/);
+    await assert.rejects(
+      dial(bundled.via[0], endpoint('tcp://127.0.0.1:9'), bundled),
+      /roots/
+    );
+    middle.settings.headers = { 'X-Required': 'token' };
+    assert.throws(restored);
+    delete middle.settings.headers;
+    leaf.settings.encryption = 'unsupported';
+    assert.throws(restored);
+  });
+  it('refuses Xray balancers that would add or omit a candidate', () => {
+    const data = JSON.parse(
+      render(normalize({ via: [link, [link, link]] }), 'xray', privateData)
+    );
+    const [pool] = data.routing.balancers;
+    const restore = () => readConfig(JSON.stringify(data));
+    for (const selector of [
+      ['path-1'],
+      ['hop-', 'path-'],
+      ['path-', 'direct'],
+    ]) {
+      pool.selector = selector;
+      assert.throws(restore, /pool/);
+    }
+    pool.selector = ['path-'];
+    data.observatory.subjectSelector = ['path-0'];
+    assert.throws(restore, /pool/);
+    data.observatory.subjectSelector = ['path-'];
+    assert.equal(restore().via.length, 2);
+  });
+  it('exports a numeric Xray UDP resolver and keeps DNS transport explicit', () => {
+    const c = normalize({ via: [link], dns: 'udp://[::1]:5353' });
+    const x = render(c, 'xray', privateData);
+    assert.deepEqual(JSON.parse(x).dns.servers, [
+      { address: '::1', port: 5353 },
+    ]);
+    assert.equal(readConfig(x).dns, c.dns);
+    for (const dns of [
+      'tcp://192.0.2.1:5353',
+      'https://192.0.2.1:8443/query',
+    ]) {
+      assert.equal(
+        readConfig(render({ ...c, dns }, 'xray', privateData)).dns,
+        dns
+      );
+    }
+    const tls = { ...c, dns: 'tls://192.0.2.1:853' };
+    assert.throws(() => render(tls, 'xray', privateData), /DNS/);
+    assert.equal(readConfig(render(tls, 'sing-box', privateData)).dns, tls.dns);
+  });
   it('keeps explicit Xray probe settings through migration', () => {
     const c = normalize({
       via: [link],

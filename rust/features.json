@@ -317,6 +317,18 @@
     "evidence": "experiments/vpn-check.mjs",
     "assertion": "Verified mixed SOCKS5 and VLESS migration"
   },
+  "behavior.xrayProxy": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "preserves mixed Xray hops"
+  },
+  "behavior.xrayDns": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/routing-check.mjs",
+    "assertion": "Verified Xray UDP resolver address and port through VLESS"
+  },
   "behavior.replicas": {
     "owner": "javascript",
     "status": "complete",
