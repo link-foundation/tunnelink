@@ -21,7 +21,7 @@
   "rust/policy.lino": "75a05bdde58bef20a5f19545c1387cec703ddb4d1361c09f1e494a6bc29399cd",
   "rust/Cargo.lock": "5701c5d5074bd9b16d848535fad153a8cf167949a0dc106506ef6968d205bc95",
   "rust/Cargo.toml": "5de1e2157c9c4c53120878bbe5e798622bc9ea4859a944ac92ef5d8723e0459d",
-  "package-lock.json": "384091c6640f8f782c66e45828bf959b0c01580a84baa95df6a500c58f093f76",
+  "package-lock.json": "ec2b5421e4c542e281ba4b13ee1a7eb291b0555d785ae3b5b38131a91cb6cb30",
   "tests/fixtures/policy.tsv": "359edd49b93e39b088913a9b0b9cdd82a601a5e690025bedff99a294acb6ac9e",
   "tests/tunnelink.test.js": "920697496381d1a2bb36e9b330cc47382ddd7961efb8fd9d814e10551600cd6d",
   "experiments/forward-check.mjs": "7ec2bcd40a8c1fd5b6042ed71b0a9d93a9d6628af45954ff96a659cf62acc1bb",

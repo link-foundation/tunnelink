@@ -3,8 +3,13 @@
 This action keeps the official `@actions/artifact` client for authentication,
 immutable artifact IDs, digests and transport. Scoped npm overrides pin the
 SDK's original `unzip-stream` 0.3.4 and replace `archiver-utils`' deprecated
-glob 10.5.0 with glob 14.0.3, which preserves the only API it uses,
-`glob.sync`.
+glob 10.5.0 with glob 15.0.20, which preserves `glob.sync`.
+
+`search.mjs` uses the same glob dependency for uploads. It preserves static
+path prefixes, expands directories, processes exclusions in input order,
+follows working symlinks and skips broken links and hidden files. The
+archive probe checks directory uploads, multiline patterns, exclusions,
+symlinks and the common root for a single nested match.
 
 Downloads use the SDK's documented `skipDecompress` option and pass the digest
 recorded at upload time as `expectedHash`, so the SDK still verifies every
