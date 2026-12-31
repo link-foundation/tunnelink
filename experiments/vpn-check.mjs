@@ -235,6 +235,27 @@ async function verifyMixed(vless, scheme, source, engine, credentials) {
     proxy.close();
   }
 }
+// Reproduce cold startup on a slow CPU without changing the remote peer.
+async function verifyColdStart(c, path) {
+  const dir = mkdtempSync(join(tmpdir(), 'cold-start-'));
+  const search = process.env.PATH;
+  try {
+    assert.ok(!dir.includes(':'));
+    writeFileSync(
+      join(dir, 'sing-box'),
+      '#!/bin/sh\nsleep 2\nPATH=${PATH#*:} exec sing-box "$@"\n',
+      { mode: 0o700 }
+    );
+    process.env.PATH = `${dir}:${search}`;
+    const before = requests;
+    const [result] = await testPaths({ ...c, via: [path], timeout: 5000 });
+    assert.ok(result.ok && requests > before, 'cold engine within timeout');
+    console.log('Verified HTTP probe after delayed engine startup');
+  } finally {
+    process.env.PATH = search;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 const proc = spawn('sing-box', ['run', '-c', 'stdin'], {
   stdio: ['pipe', 'ignore', 'ignore'],
 });
@@ -320,6 +341,9 @@ try {
       await verifyMixed(good[0], scheme, source, engine);
     }
     if (engine === 'sing-box') {
+      if (process.platform === 'linux') {
+        await verifyColdStart(c, good);
+      }
       await verifyMixed(good[0], 'socks5', engine, engine);
       await verifyRoutes(c, tun);
     } else {

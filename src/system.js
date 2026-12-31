@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { performance } from 'node:perf_hooks';
 import {
   existsSync,
   readFileSync,
@@ -192,18 +193,43 @@ async function toolProbe(chain, c, signal) {
       : JSON.stringify(singBox(config, { tun: false }));
   const proc = childProcess(c.engine, engineArgs(c.engine, false), json);
   signal?.addEventListener('abort', proc.close, { once: true });
+  const start = performance.now();
+  const deadline = start + c.timeout;
+  const exited = proc.closed.then(() => true);
+  let phase = 'connecting';
   try {
-    for (let i = 0; i < 30; i++) {
-      if (
-        await Promise.race([proc.closed.then(() => true), delay(50, false)])
-      ) {
-        throw new Error('Tool exited');
-      }
-      if (!(await portStatus('127.0.0.1', port))) {
+    // Binding the port to check readiness can prevent the child from binding
+    // it. Retry only a refused local connection, never a failed remote probe.
+    while (performance.now() < deadline) {
+      signal?.throwIfAborted();
+      try {
         return await probe([config.listen], c);
+      } catch (error) {
+        if (error.code !== 'ECONNREFUSED') {
+          phase = 'probe';
+          throw error;
+        }
+      }
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) {
+        break;
+      }
+      if (await Promise.race([exited, delay(Math.min(remaining, 50), false)])) {
+        phase = 'exited';
+        throw new Error('Tool exited');
       }
     }
     throw new Error('Listener unavailable');
+  } catch (error) {
+    if (process.env.TUNNELINK_DEBUG === '1' && !signal?.aborted) {
+      console.error(
+        'VPN check failed',
+        phase,
+        Math.round(performance.now() - start),
+        'ms'
+      );
+    }
+    throw error;
   } finally {
     signal?.removeEventListener('abort', proc.close);
     proc.close();

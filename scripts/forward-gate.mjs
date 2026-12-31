@@ -52,6 +52,7 @@ const behaviors = [
   'ruleFiles',
   'wireguard',
   'engineStartup',
+  'engineReadiness',
   'bindingAuth',
 ];
 const native = ['tcp', 'udp', 'cidr', 'refusal', 'shutdown', 'halfClose'];
