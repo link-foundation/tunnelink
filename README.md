@@ -45,6 +45,14 @@ For automatic switching between SSH and HTTPS CONNECT, copy [protocol-failover.l
 - `deny` takes precedence over `allow`. Default access is loopback only. Proxy destinations must match the configured `target` or a member of `destinations` by host and port. Use distinct listeners and policies at each trust boundary. Run multiple instances for separate traffic classes.
 - For a Docker application set `image`, `containerPort`, a TCP target on 127.0.0.1 and a mutual TLS listener. `container --apply` runs Docker with dropped capabilities, publishing the application port on host loopback only. Trust the Docker host and its local users. This is not a sandbox for malicious images.
 
+### Route selected native destinations directly
+
+Run `tunnelink diagnose --config examples/split-routing.lenv` to preview [a split SOCKS5 route](examples/split-routing.lenv). In `nativeRoutes`, the target and the two destinations appear in order. Loopback and the internal name go directly. The third address uses the pool. Replace the example addresses and health probe with endpoints you control before serving.
+
+Native TCP, TLS, SOCKS5, HTTP(S) CONNECT, VLESS and SSH stream forwarding honor `direct` and `domains` **after** checking access. A direct exception grants no additional destination. CIDRs apply to numeric addresses. Domain rules match the name supplied in the authorized configuration without resolving it for comparison. `example.org` includes its subdomains, `.example.org` matches only subdomains and `full:example.org` matches just that name. Direct connections use the local resolver for names. Review imported exceptions before starting a native listener.
+
+Direct destinations remain reachable during a pool outage. Other destinations fail closed. When the target is direct, set a separate `probe` for any pooled destinations and for `test`. Only the explicit probe is then sent down each path. Check startup and live policy changes with the native split routing tests. The diagnostic preview describes policy. It cannot establish reachability or the operating system's eventual route.
+
 ### Restrict client certificates
 
 For a native TLS, HTTPS or VLESS listener, set `cert`, `key` and `ca` to require mutual TLS. By default any client certificate verified against that CA satisfies this check. To limit access to individual certificates, add one `client` row per permitted leaf certificate. Obtain the SHA-256 fingerprint independently with `openssl x509 -in client.crt -noout -fingerprint -sha256`. Copy the hex digits after the equals sign. Quote fingerprints that include colons.

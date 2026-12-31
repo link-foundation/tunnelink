@@ -21,7 +21,7 @@ import { Pool, probe, testReverse } from './gateway.js';
 import { render, containerArgs } from './adapters.js';
 import { testOrigins } from './origins.js';
 import { webOrigins } from './sites.js';
-import { singBox } from './vpn.js';
+import { nativeRoute, singBox } from './vpn.js';
 
 function check(file, args, input) {
   const result = spawnSync(file, args, {
@@ -103,6 +103,21 @@ async function verifyDns(c) {
     return 'failed';
   }
 }
+function previewRoutes(c) {
+  if (
+    c.engine ||
+    c.reverse ||
+    c.hostname ||
+    c.site ||
+    endpoint(c.listen).type === 'udp'
+  ) {
+    return undefined;
+  }
+  const route = nativeRoute(c);
+  return [c.target, ...c.destinations]
+    .filter(Boolean)
+    .map((value) => route(endpoint(value).host));
+}
 export async function diagnose(c) {
   const l = endpoint(c.listen);
   const interfaces = Object.values(networkInterfaces()).flat();
@@ -134,6 +149,7 @@ export async function diagnose(c) {
       const actual = routeInterface(host);
       return !actual ? 'failed' : actual === expected ? 'matched' : 'mismatch';
     }),
+    nativeRoutes: previewRoutes(c),
     targetRoute: routeStatus(c.target),
     dnsRoute: routeStatus(c.dns),
     dnsCheck: await verifyDns(c),
@@ -206,10 +222,15 @@ export function testPaths(c, { adapters } = {}) {
     return new Pool(c, testReverse).refresh();
   }
   requireValue(c.target || c.probe, 'Supply a probe');
-  return new Pool(
+  const pool = new Pool(
     c,
     ['xray', 'sing-box'].includes(c.engine) ? toolProbe : probe
-  ).refresh();
+  );
+  requireValue(
+    !pool.needsProbe,
+    'Supply a separate pool probe for a direct target'
+  );
+  return pool.refresh();
 }
 export async function startupPaths(c, check = toolProbe) {
   // The explicit test command waits for every observation. Startup only

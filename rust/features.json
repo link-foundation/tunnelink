@@ -347,6 +347,12 @@
     "evidence": "tests/tunnelink.test.js",
     "assertion": "rejects malformed HTTP status codes"
   },
+  "behavior.nativeRouting": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "uses direct exceptions after destination authorization"
+  },
   "behavior.routeVerification": {
     "owner": "javascript",
     "status": "complete",

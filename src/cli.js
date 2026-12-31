@@ -51,6 +51,8 @@ const help = {
   routing:
     'direct CIDRs and domains independently bypass the VPN. Migration rejects Xray direct rules requiring both IP and domain matches. Bundled groups include geoip:private, geoip:ru and geosite:category-ru. DNS goes through the pool. ipv6 defaults to false.',
   test: 'test probes each configured path. diagnose checks interfaces, resolver, routing, service, privileges and ports. --engine sing-box or xray tests via ephemeral loopback proxies.',
+  nativeRoutes:
+    'Native stream listeners apply direct CIDRs to numeric destinations and domains to names after authorization. diagnose shows nativeRoutes in target then destinations order. Supply a separate probe for pool paths if target is direct. Use full:NAME for exact matches.',
   routeCheck:
     'Repeat diagnose --routeCheck INTERFACE,IP on Linux to verify each kernel route without sending packets. A mismatch or unavailable route exits nonzero and rolls back a new installation.',
   dns: 'diagnose --dnsCheck NAME --dnsExpected IP checks a controlled DNS record. A failed check exits nonzero and rolls back a new service installation. Default is the system resolver. Supply --dnsResolver udp://IP:PORT to test a specific resolver.',

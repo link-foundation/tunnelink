@@ -1,3 +1,4 @@
+import { nativeRoute } from './vpn.js';
 import { ingress } from './ingress.js';
 import { agentUDP, bindAddress, relayUDP } from './reverse-udp.js';
 import { nativeForward } from './forward.js';
@@ -75,6 +76,17 @@ export class Pool {
   constructor(c, check = probe) {
     this.config = c;
     this.check = check;
+    this.route = check === probe && c.via.length ? nativeRoute(c) : undefined;
+    this.needsProbe = Boolean(
+      !c.probe && c.target && this.route?.(endpoint(c.target).host) === 'direct'
+    );
+    requireValue(
+      !this.needsProbe ||
+        c.destinations.every(
+          (uri) => this.route(endpoint(uri).host) === 'direct'
+        ),
+      'Supply a separate pool probe for a direct target'
+    );
     this.links = paths(c).map((chain, index) => ({
       chain,
       index,
@@ -87,6 +99,8 @@ export class Pool {
   async sample(link) {
     const start = Date.now();
     try {
+      // Never disclose a direct-only target to a proxy during warm-up.
+      requireValue(!this.needsProbe, 'Supply a separate pool probe');
       await this.check(link.chain, this.config);
       link.ok = true;
       link.failures = Math.max(0, link.failures - 1);
@@ -115,6 +129,10 @@ export class Pool {
     return this.round;
   }
   async open(to) {
+    if (this.route?.(to.host) === 'direct') {
+      return dial([], to, this.config);
+    }
+    requireValue(!this.needsProbe, 'Supply a separate pool probe');
     if (!this.links.some((l) => l.ok)) {
       this.refresh();
       await Promise.any(
@@ -487,7 +505,7 @@ export async function serve(c, { adapters, inspect = false } = {}) {
   await once(server, 'listening');
   let timer;
   const start = () => {
-    if (c.target || c.probe) {
+    if (!pool.needsProbe && (c.target || c.probe)) {
       pool.refresh();
       timer = globalThis.setInterval(() => pool.refresh(), c.interval);
     }

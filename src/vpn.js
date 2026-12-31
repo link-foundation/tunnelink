@@ -48,6 +48,37 @@ export function localRules(c) {
   return rules;
 }
 
+// Decide from the authorized target only. A local DNS lookup here could
+// disclose a hostname that the operator intended to resolve at the last hop.
+export function nativeRoute(c) {
+  const rules = localRules(c);
+  const ranges = rules
+    .flatMap((r) => r.ip_cidr ?? [])
+    .map((value) => ip.parseCIDR(value));
+  const canonical = (name) => name.toLowerCase().replace(/\.$/, '');
+  const exact = new Set(rules.flatMap((r) => r.domain ?? []).map(canonical));
+  const suffixes = rules.flatMap((r) => r.domain_suffix ?? []).map(canonical);
+  function bypass(host) {
+    if (isIP(host)) {
+      const addr = ip.process(host);
+      return ranges.some(
+        ([range, bits]) =>
+          range.kind() === addr.kind() && addr.match(range, bits)
+      );
+    }
+    const name = canonical(host);
+    return (
+      exact.has(name) ||
+      suffixes.some((suffix) =>
+        suffix.startsWith('.')
+          ? name.endsWith(suffix)
+          : name === suffix || name.endsWith(`.${suffix}`)
+      )
+    );
+  }
+  return (host) => (!c.via.length || bypass(host) ? 'direct' : 'pool');
+}
+
 function security(hop) {
   const { options: o } = hop;
   uuid(hop.user);

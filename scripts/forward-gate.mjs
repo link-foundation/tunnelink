@@ -24,6 +24,7 @@ const commands = [
 ];
 const behaviors = [
   'routeVerification',
+  'nativeRouting',
   'httpHealth',
   'replicas',
   'mixedMigration',
@@ -82,6 +83,7 @@ const files = [
   'experiments/reload-check.mjs',
   'experiments/cli-check.mjs',
   'examples/protocol-failover.lenv',
+  'examples/split-routing.lenv',
   'experiments/secure-transport.mjs',
   'experiments/client-check.mjs',
   'experiments/sites-check.mjs',

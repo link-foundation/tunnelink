@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import {
   allowed,
+  diagnose,
   normalize,
   readConfig,
   serialize,
@@ -1011,5 +1012,111 @@ describe('probe results', () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe('native split routing', () => {
+  it('uses direct exceptions after destination authorization, even during a pool outage', async () => {
+    const origin = await echo();
+    const forbidden = await echo();
+    let attempts = 0;
+    const offline = net.createServer((socket) => {
+      attempts++;
+      socket.destroy();
+    });
+    offline.listen(0, local);
+    await once(offline, 'listening');
+    const target = `tcp://${local}:${origin.address().port}`;
+    const blocked = endpoint(`tcp://${local}:${forbidden.address().port}`);
+    const listen = await free('socks5');
+    const c = normalize({
+      listen,
+      target,
+      via: [`http://${local}:${offline.address().port}`],
+      probe: 'tcp://127.0.0.1:9',
+      timeout: 1000,
+      direct: ['geoip:private'],
+    });
+    const gateway = await serve(c);
+    const connect = () => dial([listen], endpoint(target), c);
+    try {
+      assert.equal((await testPaths(c))[0].ok, false);
+      await exchange(await connect());
+      await assert.rejects(dial([listen], blocked, c));
+      const implicit = { ...c };
+      delete implicit.probe;
+      assert.throws(() => testPaths(implicit), /separate pool probe/);
+      await gateway.pool.refresh();
+      const before = attempts;
+      gateway.reload(implicit);
+      await exchange(await connect());
+      assert.equal(attempts, before);
+      assert.throws(
+        () =>
+          gateway.reload({
+            ...implicit,
+            destinations: ['tcp://remote.invalid:80'],
+          }),
+        /probe/
+      );
+      assert.throws(() => gateway.reload({ ...c, direct: ['invalid'] }));
+      await exchange(await connect());
+      gateway.reload({ ...c, direct: ['192.0.2.0/24'] });
+      await assert.rejects(connect());
+      gateway.reload(c);
+      await exchange(await connect());
+    } finally {
+      gateway.close();
+      origin.close();
+      forbidden.close();
+      offline.close();
+    }
+  });
+  it('previews native routes without resolving or exposing destinations', async () => {
+    const c = normalize({
+      via: ['http://proxy.invalid'],
+      target: 'tcp://[fd00::1]:443',
+      direct: ['geoip:private', '192.0.2.0/24'],
+      domains: ['corp.invalid', 'full:single.invalid', '.child.invalid'],
+      destinations: [
+        '192.0.2.9',
+        '192.0.3.1',
+        'corp.invalid',
+        'a.CORP.invalid.',
+        'evilcorp.invalid',
+        'single.invalid',
+        'a.single.invalid',
+        'child.invalid',
+        'a.child.invalid',
+        'localhost',
+        '[2001:db8::1]',
+      ].map((host) => `tcp://${host}:443`),
+    });
+    const example = options([
+      'diagnose',
+      '--config',
+      'examples/split-routing.lenv',
+    ]).c;
+    assert.deepEqual((await diagnose(example)).nativeRoutes, [
+      'direct',
+      'direct',
+      'pool',
+    ]);
+    const result = await diagnose(c);
+    assert.deepEqual(result.nativeRoutes, [
+      'direct',
+      'direct',
+      'pool',
+      'direct',
+      'direct',
+      'pool',
+      'direct',
+      'pool',
+      'pool',
+      'direct',
+      'pool',
+      'pool',
+    ]);
+    assert.doesNotMatch(JSON.stringify(result), /invalid|fd00|192\.0\.2/);
   });
 });
