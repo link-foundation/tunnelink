@@ -128,6 +128,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
+          FRESH_MERGE_TOKEN: ${{ github.token }}
         run: bash scripts/simulate-fresh-merge.sh
 
       # Enforces the 1500-line limit on JavaScript (.js/.mjs/.cjs) and
@@ -236,6 +237,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
+          FRESH_MERGE_TOKEN: ${{ github.token }}
         run: bash scripts/simulate-fresh-merge.sh
 
       - name: Setup Node.js
@@ -340,6 +342,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
+          FRESH_MERGE_TOKEN: ${{ github.token }}
         shell: bash
         run: bash scripts/simulate-fresh-merge.sh
 
@@ -449,6 +452,16 @@ jobs:
           # Read shared layers without exporting PR-only caches that main
           # cannot restore and that consume the repository cache quota.
           cache-from: type=gha,scope=docker-image
+
+      - name: Smoke test the packaged CLI without network access
+        if: steps.docker_config.outputs.enabled == 'true'
+        timeout-minutes: 1
+        env:
+          IMAGE: pr-check:${{ github.sha }}
+        run: |
+          test "$(docker inspect --format '{{.Config.User}}' "$IMAGE")" = node
+          docker run --rm --read-only --network none --cap-drop ALL "$IMAGE" docs | grep -F 'tunnelink <command>'
+          docker run --rm --read-only --network none --cap-drop ALL "$IMAGE" migrate --target tcp://127.0.0.1:8080 | grep -F 'target: REDACTED'
 
   # === DOCUMENTATION VALIDATION ===
   # Validate documentation files when docs change (hive-mind principle #12)

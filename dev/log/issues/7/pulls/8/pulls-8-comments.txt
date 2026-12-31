@@ -1,0 +1,16 @@
+https://github.com/link-foundation/tunnelink/pull/8#discussion_r4991218994
+github-advanced-security[bot]
+
+## CodeQL / Incomplete regular expression for hostnames
+
+This regular expression has an unescaped '.' before 'example.org', so it might match more hosts than expected.
+
+[Show more details](https://github.com/link-foundation/tunnelink/security/code-scanning/1)
+https://github.com/link-foundation/tunnelink/pull/8#discussion_r4991385989
+github-advanced-security[bot]
+
+## CodeQL / Incomplete URL substring sanitization
+
+'[example.org](1)' can be anywhere in the URL, and arbitrary hosts may come before or after it.
+
+[Show more details](https://github.com/link-foundation/tunnelink/security/code-scanning/2)

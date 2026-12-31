@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import * as glob from '@actions/glob';
+import * as glob from './search.mjs';
 import { DefaultArtifactClient } from '@actions/artifact';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';

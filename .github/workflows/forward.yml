@@ -1,0 +1,69 @@
+# Adapted lint, test and build stages of the Rust template at
+# 73cf342af3746784fd4605865765c9b97d1e9574. No publication jobs.
+name: Tunnelink forwarding
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+  CARGO_BUILD_JOBS: '1'
+
+jobs:
+  javascript-first:
+    uses: ./.github/workflows/javascript-first-gate.yml
+    with:
+      rust-template-applied: true
+      source-sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      javascript-command: >-
+        npm ci &&
+        npx --yes --package=bun@1.5.0 bun test --timeout 30000 tests/tunnelink.test.js &&
+        node --test --test-timeout=30000 tests/tunnelink.test.js &&
+        node experiments/cli-check.mjs &&
+        node experiments/secure-transport.mjs &&
+        node experiments/forward-check.mjs &&
+        bash experiments/linux-check.sh
+      parity-command: node scripts/forward-gate.mjs --strict
+      translation-command: node scripts/forward-gate.mjs --check
+
+  rust-forward:
+    needs: [javascript-first]
+    if: needs.javascript-first.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    concurrency:
+      group: check-${{ github.workflow }}-${{ (github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.ref) || (github.event_name == 'push' && github.sha) || github.run_id }}-forward-${{ matrix.os }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.javascript-first.outputs.tested-sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: 1.100.0
+          components: rustfmt, clippy
+      - run: cargo fmt --manifest-path rust/Cargo.toml --check
+      - run: cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
+      - run: cargo test --manifest-path rust/Cargo.toml --locked
+      - run: cargo build --manifest-path rust/Cargo.toml --locked --release
+      - name: Check native forwarding against JavaScript observations
+        shell: bash
+        run: |
+          bash scripts/run-with-budget-warning.sh 120 "Forwarding dependencies" npm ci --ignore-scripts
+          PATH="$PWD/rust/target/release:$PATH" node experiments/forward-check.mjs --rust

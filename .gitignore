@@ -141,3 +141,7 @@ vite.config.ts.timestamp-*
 
 # jscpd reports
 reports/
+
+# Local Tunnelink credentials and build output
+.lenv
+rust/target/

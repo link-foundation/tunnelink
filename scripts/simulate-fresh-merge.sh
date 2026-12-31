@@ -16,6 +16,26 @@
 
 set -euo pipefail
 
+# Checkout removes its credentials before this step. Authenticate only the
+# separate base fetch, without adding the read token to Git config or argv.
+fetch_header=
+if [ -n "${FRESH_MERGE_TOKEN:-}" ]; then
+  export -n FRESH_MERGE_TOKEN
+  encoded=$(printf 'x-access-token:%s' "$FRESH_MERGE_TOKEN" | base64 | tr -d '\r\n')
+  fetch_header="Authorization: Basic $encoded"
+  unset FRESH_MERGE_TOKEN encoded
+fi
+
+fetch_base() {
+  if [ -n "$fetch_header" ]; then
+    FRESH_MERGE_HEADER="$fetch_header" git \
+      --config-env="http.$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.extraheader=FRESH_MERGE_HEADER" \
+      fetch origin "$@"
+  else
+    git fetch origin "$@"
+  fi
+}
+
 echo "=== Synchronizing PR with latest $BASE_REF ==="
 echo "This prevents stale merge preview issues (see docs/case-studies/issue-23)"
 echo ""
@@ -42,7 +62,7 @@ fetch_with_retry() {
   local delay="${FRESH_MERGE_RETRY_DELAY_SECONDS:-5}"
 
   while :; do
-    if git fetch origin "$@"; then
+    if fetch_base "$@"; then
       return 0
     fi
     if [ "$attempt" -ge "$max_attempts" ]; then
@@ -56,6 +76,7 @@ fetch_with_retry() {
 }
 
 fetch_with_retry "$BASE_REF"
+unset fetch_header
 
 # Get current and base branch info
 CURRENT_SHA=$(git rev-parse HEAD)

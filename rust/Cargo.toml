@@ -1,0 +1,11 @@
+[package]
+name = "tunnelink-forward"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true

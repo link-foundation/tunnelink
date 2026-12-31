@@ -1,0 +1,9 @@
+listen: 'tcp://127.0.0.1:8080'
+target: 'tcp://app.internal:3000'
+allow: 127.0.0.1/32
+via: 'ssh://operator@bastion.internal:22?pin=REPLACE_WITH_URL_ENCODED_SHA256_FINGERPRINT'
+via: 'https://proxy.internal:443'
+identity: /run/keys/agent
+ca: /run/keys/proxy-ca.pem
+timeout: 4000
+interval: 5000

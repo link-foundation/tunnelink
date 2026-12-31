@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!LICENSE
+!package.json
+!package-lock.json
+src/
+!src/*.js
+src/rules/
+!src/rules/LICENSE
+!src/rules/README.md
+!src/rules/*.json.gz
+bin/
+!bin/tunnelink.js
+**/*.lenv
+**/*.pem
+**/*.key

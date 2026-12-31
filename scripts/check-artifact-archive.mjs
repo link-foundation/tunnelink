@@ -1,6 +1,8 @@
 // Exercise the actual SDK archive dependencies; mocks cannot prove overrides
 // preserve ZIP contents. Run with node --throw-deprecation after
 // `npm ci --prefix .github/actions/artifact-transport --ignore-scripts`.
+import { create } from '../.github/actions/artifact-transport/search.mjs';
+import { collectArtifactFiles } from './artifact-files.mjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createWriteStream } from 'node:fs';
@@ -53,6 +55,52 @@ try {
   assert.deepEqual(
     file.expand({ cwd: source, nodir: true }, ['**/*', '!report.txt']).sort(),
     ['empty.txt', 'nested/bytes.bin', 'nested/данные.txt']
+  );
+  const search = (input) =>
+    collectArtifactFiles(
+      create(input, {
+        followSymbolicLinks: true,
+        omitBrokenSymbolicLinks: true,
+        excludeHiddenFiles: true,
+        implicitDescendants: true,
+      }),
+      input
+    );
+  const directory = await search(source);
+  assert.equal(directory.root, source);
+  assert.deepEqual(
+    directory.files.sort(),
+    [...fixtures.keys()]
+      .filter((name) => !name.startsWith('.'))
+      .map((name) => join(source, name))
+      .sort()
+  );
+  const onlyBinary = await search(
+    [
+      '# Mobile build output',
+      join(source, '**/*.bin'),
+      join(source, '**/*.txt'),
+      `!${join(source, '**/*.txt')}`,
+      join(source, '**/*.bin'),
+    ].join('\r\n')
+  );
+  assert.deepEqual(onlyBinary, {
+    root: source,
+    files: [join(source, 'nested/bytes.bin')],
+  });
+  const aliases = join(root, 'aliases');
+  await mkdir(aliases);
+  await symlink(join(source, 'report.txt'), join(aliases, 'link'));
+  await symlink(join(source, 'absent.txt'), join(aliases, 'missing'));
+  await symlink(join(source, 'nested'), join(aliases, 'folder'), 'junction');
+  await symlink(aliases, join(aliases, 'cycle'), 'junction');
+  assert.deepEqual(
+    (await search(join(aliases, '*'))).files.sort(),
+    [
+      join(aliases, 'folder/bytes.bin'),
+      join(aliases, 'folder/данные.txt'),
+      join(aliases, 'link'),
+    ].sort()
   );
   const archivePath = join(root, 'evidence.zip');
   const output = createWriteStream(archivePath);

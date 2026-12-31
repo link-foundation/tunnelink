@@ -37,18 +37,17 @@ function windowsSymlinkSkipReason() {
 const symlinkSkipReason = windowsSymlinkSkipReason();
 
 describe('publishable package metadata', () => {
-  it('uses the real link-foundation example package name', () => {
-    expect(packageJson.name).toBe('@link-foundation/example-package-name');
+  it('uses the real link-foundation tunnelink package name', () => {
+    expect(packageJson.name).toBe('@link-foundation/tunnelink');
     expect(packageJson.publishConfig).toEqual({ access: 'public' });
-    expect(lockJson.name).toBe('@link-foundation/example-package-name');
-    expect(lockJson.packages[''].name).toBe(
-      '@link-foundation/example-package-name'
-    );
+    expect(lockJson.name).toBe('@link-foundation/tunnelink');
+    expect(lockJson.packages[''].name).toBe('@link-foundation/tunnelink');
   });
 
   it('defines a globally installable CLI command', () => {
     expect(packageJson.bin).toEqual({
       'example-package-name': './bin/example-package-name.js',
+      tunnelink: './bin/tunnelink.js',
     });
     expect(existsSync('bin/example-package-name.js')).toBe(true);
   });

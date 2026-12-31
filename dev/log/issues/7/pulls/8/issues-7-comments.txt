@@ -1,0 +1,85 @@
+https://github.com/link-foundation/tunnelink/issues/7#issuecomment-7872070101
+## Pain points from a real full-tunnel VPN setup session
+
+Collected from an operational session (conversation ID `ses_d8a252025ffeWooJSBYAihTTXX`) that set up a fault-tolerant full-tunnel VLESS VPN (sing-box TUN, with an xray fallback) on Ubuntu/Kubuntu — automatic failover across two VPS servers, direct-access exceptions for the local network and the home country, everything else through the VPN pool. This is exactly the kind of task tunnelink aims to simplify, so here is where it hurt, plus the capabilities this implies. *(All IP addresses, hostnames, credentials, and locations are redacted.)*
+
+### 1. Config format churn & migration pain
+- **DNS format break:** sing-box 1.14 removed the legacy `"address": "udp://…"` DNS form; the new form needs `type` / `server` / `server_port`. No migration guidance — had to reverse-engineer it from error messages.
+- **Rule-sets went remote:** inline geoip/geosite rules were removed in sing-box 1.12, forcing remote rule-sets — but the official rule-sets repository is gone (404), so there are no canonical URLs. Had to export rule-sets locally from third-party geo data.
+- **Extension ≠ format:** `sing-box geoip export` / `geosite export` emit JSON *source* despite the `.srs` extension, so you must declare `format: "source"` in the rule-set. Misleading.
+- **Hand-written JSON:** syntax errors, no editor schema validation, iterate via `sing-box check`.
+- **Hidden constraints:** detouring a DNS server to an empty `direct` outbound errors ("detour to an empty direct outbound makes no sense") — non-obvious.
+- **Reality/VLESS params are fiddly:** server name (SNI), uTLS fingerprint, public key, short id — easy to mistype by hand; a `vless://` link carries all of this, but there was no tool to turn it into a working config.
+
+**→ tunnelink:** link notation (`vless://…`) as the primary/native format; auto-convert to JSON/XML/YAML via schemas for the underlying tool. Users never hand-write version-specific JSON.
+
+### 2. Searching & research discoverability
+- The docs site is JS-rendered; raw content can't be fetched — had to pull markdown from GitHub raw URLs.
+- The official rule-sets repo is gone (404); had to hunt for alternative geo-data sources and figure out which format sing-box accepts (native `.db`/`.srs`, not GeoLite2 `.mmdb`).
+- Had to discover that the comprehensive Russia category is `category-ru` (a bare `ru` category doesn't exist).
+- Subtle behavior (e.g. urltest selection semantics) is only discoverable by reading source code.
+- Web/code search was largely unavailable, so most answers came from fetching raw files by hand.
+- No offline docs.
+
+**→ tunnelink:** self-contained, offline, queryable docs + an `--explain` mode for config semantics; ship/bundle the rule-sets it needs so users don't have to hunt for them.
+
+### 3. Failover semantics & fault tolerance
+- **urltest warm-up bug:** `Select()` returns the *first* outbound when no probe history exists, and history only becomes available after the full probe batch completes. A slow-failing server (~15s timeout) blocks history, so traffic routes through the dead server during warm-up. The workaround was to reorder the healthy server first — surprising and fragile.
+- **Flapping server:** one VPS flapped ("no data forwarded" / "no route to host"); needed health-aware selection, not static ordering.
+- **xray path:** failover required a merged config + observatory/leastPing balancer + tproxy loopback acrobatics — many moving parts vs sing-box's built-in TUN routing.
+
+**→ tunnelink:** built-in health-aware failover with sane warm-up semantics; the issue's "automatically test protocols" feature would have caught the flapping server immediately.
+
+### 4. Privileges & system integration
+- TUN + `auto_route` (nftables/iproute2) requires root; systemd *user* services can't do this — had to install a system service and hand privileged commands to the user (the password prompt can't be automated).
+- Two VPN stacks conflicted on ports; had to disable one.
+- systemd-resolved interaction: `auto_route` redirects port 53; had to verify no DNS leaks; transient AAAA timeouts appeared.
+- IPv6-less host → had to pin IPv4-only routes to avoid IPv6 routing issues.
+
+**→ tunnelink:** one command to install TUN + systemd (system-level, with privilege handling), detect resolved/IPv6, and verify.
+
+### 5. Persistence
+- Surviving restarts took a user service + linger, then a system service for boot. Non-trivial.
+
+**→ tunnelink:** `tunnelink install` should handle boot persistence + auto-restart out of the box.
+
+### 6. Diagnostics & verification
+- Had to isolate which server was broken by creating single-server test configs and probing each.
+- Needed a temporary SOCKS-inbound config to verify routing (exit IP, home-country-direct, LAN-direct) without root.
+- Verified DNS-leak behavior via the resolver and journal logs; checked TUN interface, ip rules, and service restarts.
+- Temporary test configs embedded secrets and had to be cleaned up afterward.
+
+**→ tunnelink:** built-in `diagnose` / `test` commands: probe the environment (TUN availability, IPv6, resolver, nftables, free ports, kernel), test each server/protocol, verify routing + DNS, and report — no hand-rolled test configs.
+
+### 7. Secrets hygiene
+- Configs embed secrets (server addresses, UUIDs, Reality keys, camouflage SNI). These must be sanitized before anything is shared/posted; temporary test configs had to be deleted afterward.
+
+**→ tunnelink:** keep secrets out of exported/shared configs; redact in logs and diagnostics.
+
+### What this implies for tunnelink (capabilities)
+
+From the above, the concrete capabilities tunnelink needs:
+
+1. **Environment diagnostics** — detect and report the local environment: TUN device availability, IPv4/IPv6, systemd-resolved vs other resolvers, nftables/iptables, free ports, kernel capabilities, and whether the network blocks candidate protocols. (The issue's "automatically test protocols" fits here.)
+2. **Configure existing tools** — drive xray / sing-box / etc. on top of what's already installed, rather than requiring users to replace their tooling or hand-edit configs.
+3. **Migrate configuration** — convert between tools and formats automatically (e.g. xray JSON → sing-box, legacy DNS format → new, inline rules → rule-sets), using schemas.
+4. **Easy input, any format** — accept a starting point as a `vless://` link, or JSON, or YAML, or CLI options, and produce a working setup.
+5. **Links notation as the default/native format** — tunnelink stores and presents configuration in links notation (`.lenv`) by default, including after saving/migrating; tool-native JSON/XML/YAML is generated only as an export/adapter for the underlying tool, never as the source of truth.
+https://github.com/link-foundation/tunnelink/issues/7#issuecomment-7872288802
+Make sure we capable in both mapping our unified universal configuration in links notation to other existing tools like ssh, nginx, traefik, sing-box, sing-box, iptables and so on.
+
+So both mapping, and also our own implementation of these all (or using them as not separate processes, but libraries and so on).
+
+And we need we should be able to have our own entire implementation.
+
+tunnelink must be implemented in 2 languages mode, as per https://github.com/link-assistant/hive-mind/blob/main/docs/CI-CD-BEST-PRACTICES.md, meaning js (bun first) for development speed, and rust for performance.
+
+And also our rust checks in CI/CD only must be executed once JavaScript version passed.
+
+Our system should be protocol agnostic, and should support lots of different configurations of them.
+
+So it should be simple for user, but provide ability to configure any complexity of protocols.
+
+We need to collect data related about the issue to this repository, make sure we compile that data to `./dev/log/issues/{i-id}/pulls/{p-id}` folder, and use it to do deep case study analysis (also make sure to search online for additional facts and data), list of each and all requirements from the issue, and propose possible solutions and solution plans for each requirement (we should also check known existing components/libraries online, that solve similar problem or can help in solutions).
+
+Please plan and execute everything in this single pull request and a single working session, you have unlimited time and context, as context auto-compacts and you can continue indefinitely, until each and every requirement fully addressed, and everything is totally done.

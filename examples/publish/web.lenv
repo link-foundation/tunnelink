@@ -1,0 +1,6 @@
+listen: 'https://0.0.0.0:8443'
+hostname: app.example.org
+cert: /run/keys/web.crt
+key: /run/keys/web.key
+target: 'http://127.0.0.1:9000'
+allow: 192.0.2.0/24

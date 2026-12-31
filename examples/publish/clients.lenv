@@ -1,0 +1,9 @@
+listen: 'https://127.0.0.1:8443'
+cert: /run/keys/web.crt
+key: /run/keys/web.key
+ca: /run/keys/clients-ca.crt
+site: app.example.org 'http://127.0.0.1:9000'
+site: hooks.example.org 'http://127.0.0.1:9001'
+client: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa app.example.org
+client: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb hooks.example.org
+allow: 127.0.0.1/32

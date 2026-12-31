@@ -1,0 +1,83 @@
+topic	repository	overlap	missing_or_excluded
+reverse-proxy	fatedier/frp	tcp udp ssh	direct peer discovery
+reverse-proxy	caddyserver/caddy	caddy web balance	public issuance and HTTP/3
+reverse-proxy	traefik/traefik	sites balance	dynamic discovery and weighted routing
+reverse-proxy	Kong/kong	web	API lifecycle and plugins
+reverse-proxy	nginx/nginx	web balance	server modules and weighted routing
+reverse-proxy	goauthentik/authentik	none	identity provider
+reverse-proxy	fosrl/pangolin	web wg clients	identity management
+reverse-proxy	mikeroyal/Self-Hosting-Guide	none	guide
+reverse-proxy	nginx-proxy/nginx-proxy	web docker	container discovery
+reverse-proxy	apache/apisix	web	API management
+reverse-proxy	snail007/goproxy	web tcp udp	tool-specific proxy modes
+reverse-proxy	cloudflare/cloudflared	ssh web	managed connector
+reverse-proxy	alibaba/tengine	web balance	server modules
+reverse-proxy	bunkerity/bunkerweb	none	web application firewall
+reverse-proxy	TykTechnologies/tyk	web tcp	API management
+reverse-proxy	ThreeMammals/Ocelot	web	gateway integrations
+reverse-proxy	go-gost/gost	tcp udp vpn balance	TAP and administration API
+reverse-proxy	agentgateway/agentgateway	none	specialized agent API
+reverse-proxy	haproxy/haproxy	web balance tcp	weighted policies and runtime administration
+reverse-proxy	bfenetworks/bfe	web balance	layer seven policies
+reverse-proxy	azukaar/Cosmos-Server	docker web	server administration
+reverse-proxy	easegress-io/easegress	web balance	cloud orchestration
+reverse-proxy	ffay/lanproxy	ssh tcp	proprietary relay compatibility
+reverse-proxy	tobychui/zoraxy	web	administration UI
+reverse-proxy	drk1wi/Modlishka	none	outside trusted publishing scope
+reverse-proxy	linguo2625469/workbuddy2api-panel	none	application-specific account gateway
+reverse-proxy	pomerium/pomerium	web clients	identity integration
+reverse-proxy	openziti/zrok	web tcp	resource management
+reverse-proxy	yusing/godoxy	docker web	container discovery
+reverse-proxy	varnishcache/varnish-cache	web	HTTP caching
+reverse-proxy	ithtelab/workbuddy-manager	none	application-specific account gateway
+reverse-proxy	ory/oathkeeper	web clients	external identity decisions
+reverse-proxy	dunglas/vulcain	none	REST API extensions
+reverse-proxy	abhinavsingh/proxy.py	web api	protocol plugins
+reverse-proxy	dwgx/WindsurfAPI	none	application-specific API
+reverse-proxy	motiful/cc-gateway	none	application-specific gateway
+reverse-proxy	motiv-labs/janus	web	API management
+reverse-proxy	krakend/krakend-ce	web	API aggregation
+reverse-proxy	webserver-llc/angie	web balance	server modules
+reverse-proxy	Check-Risk-WAF/Check-Risk-WAF	none	web application firewall
+vpn	concord-net/FlClash	vpn	Clash profiles and GUI
+vpn	2dust/v2rayNG	vpn	Android application
+vpn	freefq/free	none	endpoint list
+vpn	XTLS/Xray-core	vpn	arbitrary Xray policies
+vpn	tailscale/tailscale	wg	mesh and identity management
+vpn	v2fly/v2ray-core	vpn	V2Ray runtime and plugins
+vpn	XX-net/XX-Net	none	specific network integration
+vpn	netbirdio/netbird	wg	mesh enrollment
+vpn	trailofbits/algo	vpn	cloud provisioning
+vpn	hwdsl2/setup-ipsec-vpn	none	IPsec installation
+vpn	fosrl/pangolin	web wg clients	identity management
+vpn	MatsuriDayo/NekoBoxForAndroid	vpn	Android application
+vpn	HyNetworks/hysteria	none	specific QUIC protocol
+vpn	StreisandEffect/streisand	wg ssh	server provisioning
+vpn	Nyr/openvpn-install	none	OpenVPN installation
+vpn	DiningFactory/panda-vpn-pro	none	provider directory
+vpn	getlantern/download	none	download distribution
+vpn	getlantern/lantern	vpn	provider network
+vpn	zerotier/ZeroTierOne	none	virtual Ethernet
+vpn	amnezia-vpn/amnezia-client	vpn	GUI and protocol extensions
+vpn	free-nodes/v2rayfree	none	endpoint list
+vpn	angristan/openvpn-install	none	OpenVPN installation
+vpn	EasyTier/EasyTier	wg	mesh enrollment
+vpn	txthinking/brook	api tcp udp	Brook protocol
+vpn	OpenVPN/openvpn	vpn	OpenVPN wire protocol
+vpn	SoftEtherVPN/SoftEtherVPN	vpn	virtual hub and protocol suite
+vpn	selierlin/Share-SSR-V2ray	none	guide
+vpn	gravitl/netmaker	wg	control plane
+vpn	angristan/wireguard-install	wg	server provisioning
+vpn	igareck/vpn-configs-for-russia	none	endpoint list
+vpn	hoochanlon/fq-book	none	guide
+vpn	ermaozi/get_subscribe	none	subscription list
+vpn	AdAway/AdAway	none	Android ad blocking
+vpn	throneproj/Throne	vpn	GUI
+vpn	firezone/firezone	wg	access coordination
+vpn	ViRb3/wgcf	wg	provider provisioning
+vpn	limbopro/Paolujichang	none	provider directory
+vpn	bepass-org/oblivion-desktop	wg	provider integration
+vpn	Genymobile/gnirehtet	none	Android tethering
+vpn	yarrick/iodine	none	DNS tunneling
+additional	envoyproxy/envoy	web balance	service discovery and advanced balancing
+additional	SagerNet/sing-box	vpn wg	arbitrary outbound types and policies
