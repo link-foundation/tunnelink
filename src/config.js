@@ -14,8 +14,9 @@ export const lists = [
   'direct',
   'domains',
   'destinations',
+  'routeCheck',
 ];
-const grouped = ['via', 'site', 'client'];
+export const grouped = ['via', 'site', 'client', 'routeCheck'];
 export const fields = [
   'listen',
   'hostname',
@@ -505,6 +506,23 @@ function clientRows(c) {
     return [fingerprint, ...names];
   });
 }
+function validateRouteChecks(c) {
+  if (c.routeCheck) {
+    requireValue(
+      c.routeCheck.length &&
+        c.routeCheck.every(
+          (row) =>
+            Array.isArray(row) &&
+            row.length === 2 &&
+            typeof row[0] === 'string' &&
+            /^[a-z0-9_.-]{1,15}$/i.test(row[0]) &&
+            isIP(row[1]) &&
+            !row[1].includes('%')
+        ),
+      'Supply an interface and numeric address for each route check'
+    );
+  }
+}
 export function normalize(data = {}) {
   const c = {
     listen: 'tcp://127.0.0.1:8080',
@@ -560,6 +578,7 @@ export function normalize(data = {}) {
       return [name, ...urls];
     });
   }
+  validateRouteChecks(c);
   if (c.client) {
     c.client = clientRows(c);
   }

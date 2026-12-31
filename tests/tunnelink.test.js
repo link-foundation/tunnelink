@@ -48,6 +48,33 @@ async function exchange(socket) {
   }
 }
 describe('tunnelink configuration', () => {
+  it('preserves private route checks and rejects hostnames without resolving them', () => {
+    const { c } = options([
+      'diagnose',
+      '--routeCheck',
+      'lo,127.0.0.1',
+      '--routeCheck',
+      'tunnelink,2001:db8::1',
+    ]);
+    assert.deepEqual(c.routeCheck, [
+      ['lo', '127.0.0.1'],
+      ['tunnelink', '2001:db8::1'],
+    ]);
+    assert.deepEqual(normalize(readConfig(serialize(c, privateData))), c);
+    assert.doesNotMatch(serialize(c), /tunnelink|2001:db8/);
+    assert.match(
+      render(c, 'xml', privateData),
+      /<interface>lo<\/interface><ip>127.0.0.1<\/ip>/
+    );
+    for (const row of [
+      ['lo'],
+      ['lo', 'host.invalid'],
+      ['', '::1'],
+      ['lo', '::1', '::2'],
+    ]) {
+      assert.throws(() => normalize({ routeCheck: [row] }), /interface/);
+    }
+  });
   it('round trips repeated paths, ACLs and nested URI values without sharing credentials', () => {
     const c = normalize({
       via: [[link, 'ssh://user@b:22'], ['http://a:80']],

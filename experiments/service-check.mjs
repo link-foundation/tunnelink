@@ -75,6 +75,29 @@ try {
     assert.ok(!existsSync(file) && !existsSync(unit));
   }
   console.log('Verified DNS failure rolls back service installation');
+  for (const routeChecks of [['matched', 'mismatch'], ['failed'], []]) {
+    await assert.rejects(
+      installService(
+        {
+          ...config,
+          routeCheck: [
+            ['lo', '127.0.0.1'],
+            ['tunnelink', '192.0.2.1'],
+          ],
+        },
+        etc,
+        record,
+        () => ({ service: true, routeChecks })
+      ),
+      /Route verification/
+    );
+    assert.deepEqual(actions.slice(-2), [
+      'disable --now tunnelink',
+      'daemon-reload',
+    ]);
+    assert.ok(!existsSync(file) && !existsSync(unit));
+  }
+  console.log('Verified route failure rolls back service installation');
   assert.equal(await installService(config, etc, record, verify), true);
   await assert.rejects(installService(config, etc, record, verify), {
     code: 'EEXIST',

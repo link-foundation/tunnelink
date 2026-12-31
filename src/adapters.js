@@ -174,18 +174,20 @@ function xml(c) {
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;');
-  const nested = (key, row) =>
-    key === 'site'
-      ? `<hostname>${escape(row[0])}</hostname>${row
-          .slice(1)
-          .map((url) => `<target>${escape(url)}</target>`)
-          .join('')}`
-      : key === 'client'
-        ? `<fingerprint>${escape(row[0])}</fingerprint>${row
-            .slice(1)
-            .map((v) => `<hostname>${escape(v)}</hostname>`)
-            .join('')}`
-        : row.map((v) => `<hop>${escape(v)}</hop>`).join('');
+  const nested = (key, row) => {
+    const [first, rest] = {
+      routeCheck: ['interface', 'ip'],
+      site: ['hostname', 'target'],
+      client: ['fingerprint', 'hostname'],
+      via: ['hop', 'hop'],
+    }[key];
+    return row
+      .map((value, index) => {
+        const tag = index === 0 ? first : rest;
+        return `<${tag}>${escape(value)}</${tag}>`;
+      })
+      .join('');
+  };
   const values = Object.entries(c).flatMap(([key, value]) =>
     (Array.isArray(value) ? value : [value]).map(
       (item) =>

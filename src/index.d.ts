@@ -38,6 +38,7 @@ export interface Config {
   interval: number;
   ipv6: boolean;
   dns?: string;
+  routeCheck?: [string, string][];
   dnsCheck?: string;
   dnsExpected?: string;
   dnsResolver?: string;

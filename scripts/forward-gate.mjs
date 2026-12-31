@@ -23,6 +23,7 @@ const commands = [
   'run',
 ];
 const behaviors = [
+  'routeVerification',
   'httpHealth',
   'replicas',
   'mixedMigration',

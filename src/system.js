@@ -54,6 +54,10 @@ async function portStatus(host, port, udp = false) {
     }
   }
 }
+function routeInterface(host) {
+  const route = check('ip', ['route', 'get', host]);
+  return route?.match(/(?:^|\s)dev\s+(\S+)/)?.[1];
+}
 function routeStatus(value) {
   if (!value) {
     return 'unset';
@@ -62,11 +66,11 @@ function routeStatus(value) {
   if (!net.isIP(host)) {
     return 'requires numeric endpoint';
   }
-  const route = check('ip', ['route', 'get', host]);
+  const route = routeInterface(host);
   if (!route) {
     return 'unknown';
   }
-  return /\bdev tunnelink\b/.test(route) ? 'tun' : 'other';
+  return route === 'tunnelink' ? 'tun' : 'other';
 }
 async function verifyDns(c) {
   if (!c.dnsCheck && !c.dnsExpected && !c.dnsResolver) {
@@ -125,6 +129,11 @@ export async function diagnose(c) {
     nftables: check('nft', ['--version']) !== null,
     iptables: check('iptables', ['--version']) !== null,
     portFree: Boolean(await portStatus(l.host, l.port, l.type === 'udp')),
+    routeChecks: (c.routeCheck ?? []).map(([expected, host]) => {
+      requireValue(net.isIP(host), 'Supply a numeric route address');
+      const actual = routeInterface(host);
+      return !actual ? 'failed' : actual === expected ? 'matched' : 'mismatch';
+    }),
     targetRoute: routeStatus(c.target),
     dnsRoute: routeStatus(c.dns),
     dnsCheck: await verifyDns(c),
@@ -342,6 +351,12 @@ export async function installService(config, etc, systemctl, verify) {
     requireValue(
       !config.dnsCheck || result.dnsCheck === 'matched',
       'DNS verification failed'
+    );
+    requireValue(
+      !config.routeCheck ||
+        (result.routeChecks?.length === config.routeCheck.length &&
+          result.routeChecks.every((value) => value === 'matched')),
+      'Route verification failed'
     );
     return result;
   } catch (error) {

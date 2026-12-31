@@ -10,6 +10,7 @@ import { createInterface } from 'node:readline/promises';
 import {
   endpoint,
   fields,
+  grouped,
   lists,
   normalize,
   readConfig,
@@ -50,6 +51,8 @@ const help = {
   routing:
     'direct CIDRs and domains independently bypass the VPN. Migration rejects Xray direct rules requiring both IP and domain matches. Bundled groups include geoip:private, geoip:ru and geosite:category-ru. DNS goes through the pool. ipv6 defaults to false.',
   test: 'test probes each configured path. diagnose checks interfaces, resolver, routing, service, privileges and ports. --engine sing-box or xray tests via ephemeral loopback proxies.',
+  routeCheck:
+    'Repeat diagnose --routeCheck INTERFACE,IP on Linux to verify each kernel route without sending packets. A mismatch or unavailable route exits nonzero and rolls back a new installation.',
   dns: 'diagnose --dnsCheck NAME --dnsExpected IP checks a controlled DNS record. A failed check exits nonzero and rolls back a new service installation. Default is the system resolver. Supply --dnsResolver udp://IP:PORT to test a specific resolver.',
   export:
     'export TOOL --output FILE writes private lenv, yaml, json, xml, nginx, traefik, iptables, ssh, docker, ngrok, caddy, caddy-local, sing-box or xray. Console output is always redacted. migrate --output FILE saves private .lenv.',
@@ -126,7 +129,7 @@ export function options(argv) {
   };
 }
 function parseHops(opts, arg) {
-  for (const key of ['site', 'client', 'via']) {
+  for (const key of grouped) {
     if (opts[key]) {
       opts[key] = opts[key].map((value) => value.split(','));
     }
@@ -283,7 +286,8 @@ export async function cli(argv) {
     );
     if (
       (Array.isArray(result) && result.some((item) => !item.ok)) ||
-      ['failed', 'mismatch'].includes(result.dnsCheck)
+      ['failed', 'mismatch'].includes(result.dnsCheck) ||
+      result.routeChecks?.some((value) => value !== 'matched')
     ) {
       process.exitCode = 1;
     }

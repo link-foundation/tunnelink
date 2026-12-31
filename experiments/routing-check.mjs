@@ -82,6 +82,21 @@ export async function verifyRoutes(config, tun) {
     queries = 0;
     // There is no reachable network or DNS service at this documentation IP.
     c.dnsResolver = 'udp://192.0.2.53:53';
+    c.routeCheck = [
+      ['lo', '127.0.0.1'],
+      ['tunnelink', '192.0.2.1'],
+    ];
+    await assert.rejects(
+      promisify(execFile)(process.execPath, [
+        'bin/tunnelink.js',
+        'diagnose',
+        '--routeCheck',
+        'tunnelink,192.0.2.1',
+      ]),
+      (error) =>
+        error.code === 1 &&
+        JSON.parse(error.stdout).routeChecks[0] === 'mismatch'
+    );
     handle = await runEngine(c);
     for (let i = 0; i < 60 && !networkInterfaces().tunnelink; i++) {
       if (handle.child.exitCode !== null) {
@@ -101,6 +116,8 @@ export async function verifyRoutes(config, tun) {
     assert.ok(networkInterfaces().tunnelink, 'TUN failed to start');
     const status = await diagnose(c);
     assert.equal(status.targetRoute, 'tun');
+    assert.deepEqual(status.routeChecks, ['matched', 'matched']);
+    assert.doesNotMatch(JSON.stringify(status), /192\.0\.2|127\.0\.0/);
     assert.equal(status.dnsCheck, 'matched');
     assert.ok(queries > 0);
     console.log(

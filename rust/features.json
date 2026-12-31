@@ -328,5 +328,11 @@
     "status": "complete",
     "evidence": "tests/tunnelink.test.js",
     "assertion": "rejects malformed HTTP status codes"
+  },
+  "behavior.routeVerification": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/service-check.mjs",
+    "assertion": "Verified route failure rolls back service installation"
   }
 }
