@@ -176,7 +176,53 @@ function xrayLinks(out) {
     }))
   );
 }
-function importPaths(outbounds, endpoints = []) {
+function validateProxy(out) {
+  const { type, tls } = out;
+  const common = ['type', 'server', 'server_port', 'tag', 'detour', 'password'];
+  const extra = {
+    socks: ['username', 'version'],
+    http: ['username', 'tls'],
+    ssh: ['user', 'host_key'],
+  }[type];
+  requireValue(
+    Object.keys(out).every((k) => common.includes(k) || extra.includes(k)) &&
+      (!tls ||
+        Object.keys(tls).every((k) =>
+          ['enabled', 'server_name'].includes(k)
+        )) &&
+      (type !== 'socks' || String(out.version ?? '5') === '5'),
+    'Unsupported proxy settings'
+  );
+}
+function proxyLink(out) {
+  validateProxy(out);
+  const { type, server, server_port: port, tls } = out;
+  requireValue(
+    typeof server === 'string' && /^[a-z0-9._:-]+$/i.test(server),
+    'Invalid proxy server'
+  );
+  const scheme = {
+    socks: 'socks5',
+    http: tls?.enabled ? 'https' : 'http',
+    ssh: 'ssh',
+  }[type];
+  const link = new URL(`${scheme}://${address(server)}:${bounded(port)}`);
+  if (type === 'ssh') {
+    const keys = [out.host_key].flat();
+    requireValue(
+      out.user && keys.length === 1 && keys[0],
+      'Supply one SSH host key and a user'
+    );
+    link.searchParams.set('hostKey', keys[0]);
+  }
+  if (tls?.enabled && tls.server_name) {
+    link.searchParams.set('sni', tls.server_name);
+  }
+  link.username = encodeURIComponent(out.username ?? out.user ?? '');
+  link.password = encodeURIComponent(out.password ?? '');
+  return link.href;
+}
+function importPaths(outbounds, endpoints = [], pool) {
   const tags = [...outbounds, ...endpoints].map((o) => o.tag).filter(Boolean);
   requireValue(new Set(tags).size === tags.length, 'Duplicate outbound tag');
   const links = new Map();
@@ -186,11 +232,11 @@ function importPaths(outbounds, endpoints = []) {
   for (const out of outbounds) {
     if (out.protocol === 'vless') {
       candidates.push(...xrayLinks(out));
-    } else if (out.type === 'vless') {
+    } else if (['vless', 'http', 'socks', 'ssh'].includes(out.type)) {
       candidates.push({
         tag: out.tag,
         detour: out.detour,
-        link: vlessLink(out),
+        link: out.type === 'vless' ? vlessLink(out) : proxyLink(out),
       });
     }
   }
@@ -208,24 +254,18 @@ function importPaths(outbounds, endpoints = []) {
       links.set(candidate.tag, candidate);
     }
   }
-  return orderPaths(outbounds, candidates, parents, links);
+  return orderPaths(pool, candidates, parents, links);
 }
-function orderPaths(outbounds, candidates, parents, links) {
+function orderPaths(pool, candidates, parents, links) {
   const visited = new Set();
   const via = [];
   const leaves = candidates.filter((o) => !parents.has(o.tag));
-  const order = outbounds.find(
-    (o) => o.type === 'urltest' && o.tag === 'pool'
-  )?.outbounds;
-  if (order) {
-    leaves.sort((a, b) => order.indexOf(a.tag) - order.indexOf(b.tag));
-  }
   for (const leaf of leaves) {
     const chain = [];
     const seen = new Set();
     let current = leaf;
     for (;;) {
-      requireValue(!seen.has(current), 'Cyclic VLESS detour');
+      requireValue(!seen.has(current), 'Cyclic proxy detour');
       seen.add(current);
       visited.add(current);
       chain.push(current.link);
@@ -233,12 +273,25 @@ function orderPaths(outbounds, candidates, parents, links) {
         break;
       }
       current = links.get(current.detour);
-      requireValue(current, 'Missing or unsupported VLESS detour');
+      requireValue(current, 'Missing or unsupported proxy detour');
     }
     via.push(chain.reverse());
   }
-  requireValue(visited.size === candidates.length, 'Cyclic VLESS detour');
-  requireValue(via.length, 'No VLESS or WireGuard path');
+  requireValue(visited.size === candidates.length, 'Cyclic proxy detour');
+  if (pool) {
+    const byTag = new Map(leaves.map((leaf, i) => [leaf.tag, via[i]]));
+    const order = pool.outbounds;
+    requireValue(
+      Array.isArray(order) &&
+        order.length &&
+        order.length === leaves.length &&
+        new Set(order).size === order.length &&
+        order.every((tag) => tag && byTag.has(tag)),
+      'Cannot preserve URLTest pool membership'
+    );
+    return order.map((tag) => byTag.get(tag));
+  }
+  requireValue(via.length, 'No supported proxy path');
   return via;
 }
 
@@ -251,10 +304,45 @@ function importDNS(server) {
     server.server_port ?? { tls: 853, https: 443 }[server.type] ?? 53;
   return `${server.type}://${address(server.server)}:${port}${server.path ?? ''}`;
 }
-function importTool(data, sources) {
-  const via = importPaths(data.outbounds ?? [], data.endpoints);
-  const dns = data.dns?.servers?.[0];
+function importHealth(result, url, interval) {
+  if (url) {
+    const probe = endpoint(url);
+    requireValue(
+      ['https', 'http'].includes(probe.type) && !probe.user,
+      'Use an HTTP health URL without credentials'
+    );
+    result.probe = url;
+  }
+  if (interval) {
+    const match = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(interval);
+    requireValue(match, 'Unsupported probe interval');
+    result.interval = bounded(
+      Number(match[1]) * { ms: 1, s: 1000, m: 60000, h: 3600000 }[match[2]],
+      3600000
+    );
+  }
+}
+function importCandidates(data) {
+  const outbounds = data.outbounds ?? [];
+  const pools = outbounds.filter((out) => out.type === 'urltest');
+  const [pool] = pools;
+  requireValue(
+    pools.length <= 1 &&
+      (!pool || !data.route?.final || data.route.final === pool.tag),
+    'Ambiguous URLTest pool'
+  );
+  const via = importPaths(outbounds, data.endpoints, pool);
   const result = { via, direct: [], domains: [] };
+  importHealth(
+    result,
+    pool?.url ?? data.observatory?.probeURL,
+    pool?.interval ?? data.observatory?.probeInterval
+  );
+  return result;
+}
+function importTool(data, sources) {
+  const result = importCandidates(data);
+  const dns = data.dns?.servers?.[0];
   if (dns) {
     result.dns = importDNS(dns);
   }

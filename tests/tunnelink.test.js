@@ -743,3 +743,77 @@ describe('VPN policy migration', () => {
     assert.throws(() => readConfig(JSON.stringify(data)), /constraints/);
   });
 });
+
+describe('VPN pool migration', () => {
+  it('restores mixed sing-box paths, credentials, order and health settings', () => {
+    const socks = 'socks5://test%40name:p%3Ass%2Fword@[::1]:1080';
+    const http = 'https://test:pass@proxy.invalid:8443?sni=edge.invalid';
+    const ssh =
+      'ssh://operator:pass@relay.invalid:22?hostKey=ssh-ed25519%20test%2Bkey';
+    const c = normalize({
+      via: [[socks, http, link], [ssh], ['http://proxy.invalid:80']],
+      probe: 'http://health.invalid/check',
+      interval: 2500,
+    });
+    const data = JSON.parse(render(c, 'sing-box', privateData));
+    const pool = data.outbounds.find((o) => o.type === 'urltest');
+    pool.tag = data.route.final = 'choices';
+    pool.outbounds.reverse();
+    pool.interval = '2.5s';
+    const saved = normalize(readConfig(JSON.stringify(data)));
+    assert.deepEqual(
+      saved.via.map((row) => row.map((h) => endpoint(h).type)),
+      [['http'], ['ssh'], ['socks5', 'https', 'vless']]
+    );
+    assert.equal(saved.probe, c.probe);
+    assert.equal(saved.interval, c.interval);
+    assert.deepEqual(
+      normalize(readConfig(serialize(saved, privateData))),
+      saved
+    );
+    const roundTrip = JSON.parse(
+      render(
+        { ...saved, via: [...saved.via].reverse() },
+        'sing-box',
+        privateData
+      )
+    );
+    assert.deepEqual(
+      roundTrip.outbounds,
+      JSON.parse(render(c, 'sing-box', privateData)).outbounds
+    );
+    assert.doesNotMatch(serialize(saved), /test|pass|invalid/);
+  });
+
+  it('never adds unselected or unsupported paths to the migrated pool', () => {
+    const c = normalize({ via: [link, link] });
+    const data = JSON.parse(render(c, 'sing-box', privateData));
+    const pool = data.outbounds.find((o) => o.type === 'urltest');
+    for (const tags of [
+      ['path-0-0'],
+      ['path-0-0', 'absent'],
+      ['path-1-0', 'path-1-0'],
+    ]) {
+      pool.outbounds = tags;
+      assert.throws(() => readConfig(JSON.stringify(data)), /pool/);
+    }
+    pool.outbounds = ['path-0-0', 'path-1-0'];
+    data.outbounds[1].type = 'unsupported';
+    assert.throws(() => readConfig(JSON.stringify(data)), /pool/);
+  });
+
+  it('keeps explicit Xray probe settings through migration', () => {
+    const c = normalize({
+      via: [link],
+      probe: 'https://health.invalid/check',
+      interval: 3456,
+    });
+    const restored = normalize(readConfig(render(c, 'xray', privateData)));
+    assert.equal(restored.probe, c.probe);
+    assert.equal(restored.interval, c.interval);
+    assert.equal(
+      readConfig(render(normalize({ via: [link] }), 'xray', privateData)).probe,
+      undefined
+    );
+  });
+});

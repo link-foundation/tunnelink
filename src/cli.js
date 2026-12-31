@@ -53,6 +53,8 @@ const help = {
   dns: 'diagnose --dnsCheck NAME --dnsExpected IP checks a controlled DNS record. A failed check exits nonzero and rolls back a new service installation. Default is the system resolver. Supply --dnsResolver udp://IP:PORT to test a specific resolver.',
   export:
     'export TOOL --output FILE writes private lenv, yaml, json, xml, nginx, traefik, iptables, ssh, docker, ngrok, caddy, caddy-local, sing-box or xray. Console output is always redacted. migrate --output FILE saves private .lenv.',
+  migration:
+    'Migrate sing-box paths with SOCKS5, HTTP(S), SSH or VLESS hops and separate WireGuard peers. A single URLTest pool must list every complete path exactly once. Review imported health URLs and intervals before running.',
   rules:
     'migrate --config profile.json --rule-set TAG=FILE --output private.lenv imports an explicitly supplied direct rule set. Repeat for more tags. JSON source works with any extension. Compiled SRS needs sing-box on PATH.',
   install:

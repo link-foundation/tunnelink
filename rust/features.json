@@ -304,5 +304,11 @@
     "status": "complete",
     "evidence": "experiments/reload-check.mjs",
     "assertion": "Verified TCP and UDP target reload"
+  },
+  "behavior.mixedMigration": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/vpn-check.mjs",
+    "assertion": "Verified mixed SOCKS5 and VLESS migration"
   }
 }

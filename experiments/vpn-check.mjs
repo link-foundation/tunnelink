@@ -5,7 +5,13 @@ import { createServer } from 'node:http';
 import { createSecureServer } from 'node:http2';
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import { normalize, readConfig, render, testPaths } from '../src/tunnelink.js';
+import {
+  normalize,
+  readConfig,
+  render,
+  serve,
+  testPaths,
+} from '../src/tunnelink.js';
 
 import { prepareNetwork, verifyRoutes } from './routing-check.mjs';
 
@@ -65,7 +71,8 @@ async function verifyMigration(engine) {
   const profile = render(normalize({ via: [link], probe }), source, {
     privateData: true,
   });
-  const migrated = normalize({ ...readConfig(profile), engine, probe });
+  const migrated = normalize({ ...readConfig(profile), engine });
+  assert.equal(migrated.probe, probe);
   const before = requests;
   const [valid] = await testPaths(migrated);
   assert.ok(valid.ok && requests > before, engine);
@@ -79,6 +86,36 @@ async function verifyMigration(engine) {
   console.log(
     `Verified REALITY and Vision migration from ${source} to ${engine}`
   );
+}
+async function verifyMixed(vless) {
+  const temp = createServer();
+  const listenAt = await listen(temp);
+  await new Promise((resolve) => temp.close(resolve));
+  const socks = `socks5://fixture:p%40ss@127.0.0.1:${listenAt}`;
+  const proxy = await serve(
+    normalize({ listen: socks, target: `tcp://127.0.0.1:${port}` })
+  );
+  try {
+    const profile = render(
+      normalize({ via: [[socks, vless]], probe }),
+      'sing-box',
+      { privateData: true }
+    );
+    const migrated = normalize({ ...readConfig(profile), engine: 'sing-box' });
+    const before = requests;
+    const [valid] = await testPaths(migrated);
+    assert.ok(valid.ok && requests > before);
+    const after = requests;
+    const [bad] = await testPaths({
+      ...migrated,
+      via: [[socks.replace('p%40ss', 'wrong'), vless]],
+    });
+    assert.equal(bad.ok, false);
+    assert.equal(requests, after);
+    console.log('Verified mixed SOCKS5 and VLESS migration with sing-box');
+  } finally {
+    proxy.close();
+  }
 }
 const proc = spawn('sing-box', ['run', '-c', 'stdin'], {
   stdio: ['pipe', 'ignore', 'ignore'],
@@ -160,6 +197,7 @@ try {
       `Verified nested VLESS forwarding and rejection at either hop with ${engine}`
     );
     if (engine === 'sing-box') {
+      await verifyMixed(good[0]);
       await verifyRoutes(c, tun);
     }
     console.log(

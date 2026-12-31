@@ -307,7 +307,7 @@ export function xray(c) {
     },
     observatory: {
       subjectSelector: ['path-'],
-      probeURL: c.probe ?? 'https://www.gstatic.com/generate_204',
+      probeURL: c.probe,
       probeInterval: `${c.interval}ms`,
       enableConcurrency: true,
     },
