@@ -134,7 +134,7 @@ The [additional inventory](topics.tsv) records the first 40 results for each of 
 
 ### Remaining verification boundaries
 
-The integration plan uses local peers for byte and policy assertions, pinned validators for generated formats, isolated namespaces for kernel changes and hosted CI for the platform matrix. The strict gate tracks the direct TCP change as shared native behavior and the new control functions as JavaScript. For live public issuance, hosted identity and operator-managed endpoints, verification needs authorized accounts, a controlled domain and external peers. For real reboot persistence it needs a disposable bootable systemd machine with permission to change routes. The local container lacks TUN and NET_ADMIN. No production installation, public registration or reboot was attempted. These checks remain open. The independent implementation covers the documented native subset. Arbitrary protocol stacks and complete replacement of every vendor implementation remain unsupported.
+The integration plan uses local peers for byte and policy assertions, pinned validators for generated formats, isolated namespaces for kernel changes and hosted CI for the platform matrix. The strict gate tracks the direct TCP change as shared native behavior and the new control functions as JavaScript. For live public issuance, hosted identity and operator-managed endpoints, verification needs authorized accounts, a controlled domain and external peers. The local container lacks TUN and NET_ADMIN. The isolated boot test below uses a disposable guest. Production installation, public registration and external trials remain unverified. The independent implementation covers the documented native subset. Arbitrary protocol stacks and complete replacement of every vendor implementation remain unsupported.
 
 ### CI on 7d6ea69
 
@@ -170,3 +170,16 @@ On 75d19c7 the native site tests passed and the first Caddy 2.11.9 run ended wit
 ## Cold VPN listener startup
 
 One emulated restart needed a second systemd attempt. The original log showed an exit code of 1 without phase information, so the specific cause of that exit remains uncertain. Inspection found that the readiness check tried to bind the child's port thirty times, 50 ms apart. That can compete with the child for the port and ignores the configured timeout. On Linux, `node experiments/vpn-check.mjs` delays a real sing-box launch by two seconds. Before the change, the healthy path failed the “cold engine within timeout” assertion with five seconds configured. Now the probe connects to the local SOCKS listener and retries only refused connections until the configured deadline. The test requires an HTTP request at the origin. Enable `TUNNELINK_DEBUG=1` for phase and time only. The Linux CI job runs the same exercise inside its network namespace.
+
+## Isolated boot test
+
+Run [boot-check.sh](../../../../../experiments/boot-check.sh) as a regular user on Ubuntu 24.04 arm64 with project dependencies installed. It uses systemd 255, Node 24, npm, sing-box 1.14.10, iproute2, busybox-static, zstd, e2fsprogs and qemu-system-arm. Supply a readable arm64 generic kernel and its matching modules. The run used the Ubuntu 6.8.0-31-generic image and modules extracted from the distribution packages in a private directory. For example, with both packages extracted under `guest`, run
+
+```sh
+bash experiments/boot-check.sh guest/boot/vmlinuz-6.8.0-31-generic \
+  guest/lib/modules/6.8.0-31-generic/kernel
+```
+
+The script creates a temporary ext4 image and boots it twice in QEMU with one emulated CPU and 512 MiB of memory. The guest has a dummy interface, no virtual network card and no host mounts. The guest alone runs the privileged installation, changes its routes and powers down. Its SOCKS peer redirects the test address 192.0.2.1 to a private HTTP server. The dummy interface cannot deliver this request on its own.
+
+The first boot runs `tunnelink install --apply`. The second uses the installed unit without reinstalling. Both require boot enablement, mode 0600 for the saved configuration, an active service, a kernel route over tunnelink and an HTTP reply through TUN. The test then terminates the main process and requires another active PID, the route and the same HTTP response. Look for `GUEST_INSTALLED` and `GUEST_RESTARTED`. This supplements the isolated rollback fixture and hosted network namespace checks. It exercises a minimal guest with local peers and leaves the host service manager untouched.
