@@ -21,23 +21,26 @@ function ngrok(c, l) {
   return stringify({
     version: 3,
     agent: { web_addr: false },
-    endpoints: managedSites(c, l).map(({ name, url }, index) => ({
-      name: index ? `tunnelink-${index}` : 'tunnelink',
-      url: `https://${name}`,
-      upstream: { url },
-      traffic_policy: {
-        on_http_request: [
-          {
-            actions: [
-              {
-                type: 'restrict-ips',
-                config: { enforce: true, allow: c.allow, deny: c.deny },
-              },
-            ],
-          },
-        ],
-      },
-    })),
+    endpoints: managedSites(c, l).map(({ name, urls }, index) => {
+      requireValue(urls.length === 1, 'ngrok requires one origin per site');
+      return {
+        name: index ? `tunnelink-${index}` : 'tunnelink',
+        url: `https://${name}`,
+        upstream: { url: urls[0] },
+        traffic_policy: {
+          on_http_request: [
+            {
+              actions: [
+                {
+                  type: 'restrict-ips',
+                  config: { enforce: true, allow: c.allow, deny: c.deny },
+                },
+              ],
+            },
+          ],
+        },
+      };
+    }),
   });
 }
 function nginx(c, l, t) {
@@ -173,7 +176,10 @@ function xml(c) {
       .replaceAll('>', '&gt;');
   const nested = (key, row) =>
     key === 'site'
-      ? `<hostname>${escape(row[0])}</hostname><target>${escape(row[1])}</target>`
+      ? `<hostname>${escape(row[0])}</hostname>${row
+          .slice(1)
+          .map((url) => `<target>${escape(url)}</target>`)
+          .join('')}`
       : key === 'client'
         ? `<fingerprint>${escape(row[0])}</fingerprint>${row
             .slice(1)

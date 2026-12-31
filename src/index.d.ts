@@ -25,7 +25,7 @@ export interface Config {
   listen: string;
   hostname?: string;
   client?: [string, ...string[]][];
-  site?: [string, string][];
+  site?: [string, string, ...string[]][];
   target?: string;
   probe?: string;
   via: string[][];

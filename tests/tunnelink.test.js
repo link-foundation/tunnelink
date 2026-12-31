@@ -817,3 +817,54 @@ describe('VPN pool migration', () => {
     );
   });
 });
+
+describe('web origin pools', () => {
+  it('preserves every origin and refuses partial exports', () => {
+    const host = 'app.example.org';
+    const a = 'http://127.0.0.1:3000';
+    const b = 'http://127.0.0.1:3001';
+    const { c } = options([
+      'serve',
+      '--listen',
+      'https://127.0.0.1:8443',
+      '--site',
+      [host, a, b].join(','),
+    ]);
+    assert.deepEqual(c.site, [[host, a, b]]);
+    for (const format of ['lenv', 'json', 'yaml']) {
+      assert.deepEqual(
+        normalize(readConfig(render(c, format, privateData), format)),
+        c
+      );
+    }
+    assert.ok(
+      render(c, 'xml', privateData).includes(
+        `<target>${a}</target><target>${b}</target>`
+      )
+    );
+    assert.equal(
+      serialize(c)
+        .split('\n')
+        .find((row) => row.startsWith('site:')),
+      'site: REDACTED REDACTED REDACTED'
+    );
+    const caddy = render(c, 'caddy', privateData);
+    assert.ok(caddy.includes(`reverse_proxy @trusted ${a} ${b}`));
+    assert.match(caddy, /health_method HEAD/);
+    assert.throws(() => render(c, 'ngrok', privateData), /origin/);
+    assert.throws(
+      () =>
+        render(
+          { ...c, site: [[host, a, 'https://localhost']] },
+          'caddy',
+          privateData
+        ),
+      /scheme/
+    );
+    assert.throws(
+      () => normalize({ ...c, site: [[host, a, `${a}/`]] }),
+      /Duplicate/
+    );
+    assert.throws(() => normalize({ ...c, site: [[host]] }));
+  });
+});

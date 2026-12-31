@@ -3,6 +3,7 @@ import https from 'node:https';
 import { once } from 'node:events';
 import { address, allowed, normalize, requireValue } from './config.js';
 import { inspector } from './inspector.js';
+import { originPool } from './origins.js';
 import { webOrigins } from './sites.js';
 import { credentials, equal, trustedClient } from './transport.js';
 
@@ -109,9 +110,6 @@ function upgrade(socket, head, response, upstream, data) {
 
 function routes(c, listen) {
   const map = webOrigins(c, listen);
-  for (const [name, origin] of [...map]) {
-    map.set(`${name}:${listen.port}`, origin);
-  }
   const secure = listen.type === 'https';
   requireValue(
     secure || ![c.ca, c.cert, c.key].some(Boolean),
@@ -122,7 +120,23 @@ function routes(c, listen) {
     !listen.user || (secure && listen.password),
     'Use HTTPS and a password for access control'
   );
-  return map;
+  return {
+    start() {
+      for (const [name, targets] of [...map]) {
+        const pool = originPool(targets, c);
+        map.set(name, pool);
+        map.set(`${name}:${listen.port}`, pool);
+      }
+    },
+    get(host) {
+      return map.get(host);
+    },
+    close() {
+      for (const pool of new Set(map.values())) {
+        pool.close();
+      }
+    },
+  };
 }
 export async function ingress(c, listen, inspect) {
   const recorder = inspect ? inspector() : undefined;
@@ -144,7 +158,8 @@ export async function ingress(c, listen, inspect) {
       .once('close', () => sockets.delete(socket));
   });
 
-  function dispatch(req, res, head) {
+  async function dispatch(req, res, head) {
+    const current = origins;
     const socket = req.socket;
     const fail = (code) => {
       if (process.env.TUNNELINK_DEBUG === '1') {
@@ -163,10 +178,17 @@ export async function ingress(c, listen, inspect) {
         res.writeHead(code, { connection: 'close' }).end();
       }
     };
-    const origin = origins.get(req.headers.host?.toLowerCase());
-    const refusal = status(req, c, listen, origin);
+    const pool = current.get(req.headers.host?.toLowerCase());
+    const refusal = status(req, c, listen, pool);
     if (refusal) {
       return fail(refusal);
+    }
+    const origin = await pool.select();
+    if (socket.destroyed || current !== origins) {
+      return;
+    }
+    if (!origin) {
+      return fail(503);
     }
     const headers = headersFor(req, listen, origin);
     if (!res) {
@@ -216,9 +238,12 @@ export async function ingress(c, listen, inspect) {
   server.on('upgrade', (req, socket, head) => dispatch(req, null, head));
   server.listen(listen.port, listen.host);
   await once(server, 'listening');
+  origins.start();
+  let closed = false;
   return {
     inspector: recorder?.controls,
     reload(input) {
+      requireValue(!closed);
       const next = normalize(input);
       requireValue(
         ['listen', 'ca', 'key', 'cert'].every((key) => c[key] === next[key]),
@@ -230,6 +255,8 @@ export async function ingress(c, listen, inspect) {
       );
       const updated = routes(next, listen);
       recorder?.controls.clear();
+      updated.start();
+      origins.close();
       origins = updated;
       c = next;
       // Revoke open upgrades and keep-alive connections under the previous policy.
@@ -238,6 +265,11 @@ export async function ingress(c, listen, inspect) {
       }
     },
     close() {
+      if (closed) {
+        return;
+      }
+      closed = true;
+      origins.close();
       recorder?.controls.clear();
       server.close();
       for (const socket of sockets) {

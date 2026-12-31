@@ -545,14 +545,19 @@ export function normalize(data = {}) {
     );
     c.site = c.site.map((row) => {
       requireValue(
-        Array.isArray(row) && row.length === 2,
+        Array.isArray(row) && row.length >= 2,
         'Supply a hostname and origin for each site'
       );
       const name = webName(row[0]);
       requireValue(!seen.has(name), 'Duplicate hostname');
       seen.add(name);
-      endpoint(row[1]);
-      return [name, row[1]];
+      const urls = row.slice(1);
+      const keys = urls.map((url) => {
+        const { type, host, port } = endpoint(url);
+        return `${type}://${address(host)}:${port}`;
+      });
+      requireValue(new Set(keys).size === urls.length, 'Duplicate site origin');
+      return [name, ...urls];
     });
   }
   if (c.client) {

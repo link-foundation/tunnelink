@@ -23,18 +23,22 @@ function parseOrigins(c) {
     'Supply a hostname for each origin'
   );
   const origins = new Map();
-  for (const [name, url] of rows) {
-    const origin = endpoint(url);
+  for (const [name, ...urls] of rows) {
+    const targets = urls.map(endpoint);
     requireValue(
       webName(name) === name &&
         !origins.has(name) &&
-        ['http', 'https'].includes(origin.type) &&
-        origin.path === '/' &&
-        !origin.user &&
-        !origin.password,
+        targets.length &&
+        targets.every(
+          (origin) =>
+            ['http', 'https'].includes(origin.type) &&
+            origin.path === '/' &&
+            !origin.user &&
+            !origin.password
+        ),
       'Use unique hostnames and HTTP(S) origins without credentials or paths'
     );
-    origins.set(name, origin);
+    origins.set(name, targets);
   }
   return origins;
 }
@@ -44,9 +48,11 @@ export function managedSites(c, listen) {
     listen.type === 'https' && !listen.user && !c.key && !c.cert && !c.ca,
     'Managed HTTPS requires an HTTPS listener without local authentication or certificates'
   );
-  return [...webOrigins(c, listen)].map(([name, origin]) => ({
+  return [...webOrigins(c, listen)].map(([name, targets]) => ({
     name,
-    url: `${origin.type}://${address(origin.host)}:${origin.port}`,
+    urls: targets.map(
+      (origin) => `${origin.type}://${address(origin.host)}:${origin.port}`
+    ),
   }));
 }
 
@@ -64,7 +70,11 @@ export function caddy(c, listen, local = false) {
     ...(local ? ['\tlocal_certs'] : []),
     '}',
   ];
-  for (const { name, url } of managedSites(c, listen)) {
+  for (const { name, urls } of managedSites(c, listen)) {
+    requireValue(
+      new Set(urls.map((url) => endpoint(url).type)).size === 1,
+      'Caddy requires one origin scheme per site'
+    );
     lines.push(
       '',
       `https://${name}:${listen.port} {`,
@@ -79,7 +89,16 @@ export function caddy(c, listen, local = false) {
     }
     lines.push(
       `\t\t@trusted remote_ip ${c.allow.join(' ')}`,
-      `\t\treverse_proxy @trusted ${url} {`,
+      `\t\treverse_proxy @trusted ${urls.join(' ')} {`,
+      ...(urls.length > 1
+        ? [
+            '\t\t\tlb_policy round_robin',
+            '\t\t\thealth_uri /',
+            '\t\t\thealth_method HEAD',
+            `\t\t\thealth_interval ${c.interval}ms`,
+            `\t\t\thealth_timeout ${c.timeout}ms`,
+          ]
+        : []),
       '\t\t\theader_up -Forwarded',
       '\t\t\theader_up -X-Real-IP',
       '\t\t}',

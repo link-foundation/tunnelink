@@ -19,6 +19,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { address, endpoint, requireValue, serialize } from './config.js';
 import { Pool, probe, testReverse } from './gateway.js';
 import { render, containerArgs } from './adapters.js';
+import { testOrigins } from './origins.js';
 import { webOrigins } from './sites.js';
 import { singBox } from './vpn.js';
 
@@ -190,21 +191,7 @@ export function testPaths(c, { adapters } = {}) {
     c = { ...c, adapters };
   }
   if (c.hostname || c.site) {
-    const targets = [...webOrigins(c, endpoint(c.listen)).values()];
-    return Promise.all(
-      targets.map(async ({ host, port, type }, index) => {
-        const target = `${type}://${address(host)}:${port}/`;
-        const pool = new Pool({
-          ...c,
-          target,
-          key: undefined,
-          cert: undefined,
-          ca: undefined,
-        });
-        const [result] = await pool.refresh();
-        return { ...result, index };
-      })
-    );
+    return testOrigins(webOrigins(c, endpoint(c.listen)), c.timeout);
   }
   if (c.reverse && c.via.length) {
     return new Pool(c, testReverse).refresh();

@@ -79,6 +79,14 @@ Alternatively, set an assigned domain and allowed networks in `ngrok.lenv`, then
 - For certificates managed by Caddy, keep local TLS files and credentials out of the config. Run `tunnelink export caddy-local --config sites.lenv --output Caddyfile` and `caddy validate --config Caddyfile`. Starting Caddy with this file uses its private CA and skips installing its root. Explicitly trust the root only in intended clients. The example binds to loopback. For public automatic HTTPS use `export caddy`, your own DNS names, an appropriate bind address, explicit client ranges and reachable certificate validation ports. The export disables redirects and the Caddy administration endpoint.
 - For managed ngrok endpoints, use `export ngrok` with domains allocated to your account. The agent uses a separate public HTTPS URL per site. Configure allowed ranges for the actual public clients.
 
+### Balance replicas of one site
+
+Run `tunnelink serve --config examples/publish/replicas.lenv` with two local apps serving `HEAD /`. Use `curl -H 'Host: app.example.org' http://127.0.0.1:8080/` to exercise the pool. Put all replicas on one [site row](examples/publish/replicas.lenv) or use `--site HOST,ORIGIN,ORIGIN`. Keep one row per hostname.
+
+With multiple origins the native listener checks each independently at startup and every `interval` milliseconds. A 2xx or 3xx reply before `timeout` makes a replica eligible. Traffic starts on the first successful result and rotates among healthy replicas. All-down pools return 503. A failed upstream request returns 502 if headers have not yet been sent. Tunnelink never retries the request automatically. A WebSocket stays on its selected origin. Inspection replay targets the original replica. Single-origin sites still receive no automatic probes. The `test` command reports every origin in row order.
+
+Caddy exports use round-robin with active HEAD checks when all replicas of a site share a scheme. Caddy uses its own initial health state and success criteria. The ngrok export requires one origin per site.
+
 ### Inspect a development webhook
 
 Run `tunnelink inspect --config web.lenv` with a native web configuration and authorized test data. Enter `list` for IDs, methods, status codes, body sizes and elapsed milliseconds. Enter `replay 1` to send request 1 to its original origin again. **Replaying can repeat side effects.** Use `clear` to discard the history and `quit` to stop. There is no network administration endpoint. The API equivalent is `serve(config, { inspect: true })` with `handle.inspector.history()`, `replay(id)` and `clear()`.

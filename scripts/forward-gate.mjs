@@ -23,6 +23,7 @@ const commands = [
   'run',
 ];
 const behaviors = [
+  'replicas',
   'mixedMigration',
   'gatewayReload',
   'relayPaths',
@@ -54,6 +55,7 @@ const files = [
   'src/ingress.js',
   'src/inspector.js',
   'src/sites.js',
+  'src/origins.js',
   'src/reverse-udp.js',
   'src/rule-files.js',
   'src/wireguard.js',
