@@ -629,6 +629,96 @@ site: REDACTED REDACTED
   });
 });
 
+describe('VPN direct route migration', () => {
+  it('identifies direct outbounds by type even when their tags change', () => {
+    const c = normalize({
+      via: [link],
+      direct: ['192.0.2.0/24'],
+      domains: ['corp.invalid'],
+    });
+    for (const engine of ['sing-box', 'xray']) {
+      const data = JSON.parse(render(c, engine, privateData));
+      const route = data.route ?? data.routing;
+      const field = data.route ? 'outbound' : 'outboundTag';
+      data.outbounds.at(-1).tag = 'local-network';
+      for (const rule of route.rules) {
+        if (rule[field] === 'direct') {
+          rule[field] = 'local-network';
+        }
+      }
+      const saved = readConfig(JSON.stringify(data));
+      assert.deepEqual(saved.direct, c.direct);
+      assert.deepEqual(saved.domains, c.domains);
+      data.outbounds.at(-1).settings = { redirect: '127.0.0.1:8080' };
+      assert.throws(
+        () => readConfig(JSON.stringify(data)),
+        /outbound settings/
+      );
+      delete data.outbounds.at(-1).settings;
+      data.outbounds.push(
+        data.route
+          ? { tag: 'direct', type: 'block' }
+          : { tag: 'direct', protocol: 'blackhole' }
+      );
+      route.rules.unshift({ [field]: 'direct', domain: ['blocked.invalid'] });
+      assert.throws(() => readConfig(JSON.stringify(data)), /direct tag/);
+    }
+  });
+  it('retains substring, exact name and single-address route semantics', async () => {
+    const data = JSON.parse(
+      render(normalize({ via: [link] }), 'xray', privateData)
+    );
+    const direct = { type: 'field', outboundTag: 'direct' };
+    data.routing.rules.unshift(
+      { ...direct, domain: ['internal-', 'keyword:dept', 'full:one.invalid'] },
+      { ...direct, ip: ['192.0.2.4', '2001:db8::7'] }
+    );
+    const c = normalize(readConfig(JSON.stringify(data)));
+    assert.deepEqual(c.direct, ['192.0.2.4/32', '2001:db8::7/128']);
+    assert.deepEqual(c.domains, [
+      'keyword:internal-',
+      'keyword:dept',
+      'full:one.invalid',
+    ]);
+    for (const engine of ['sing-box', 'xray']) {
+      const restored = readConfig(render(c, engine, privateData));
+      assert.deepEqual(restored.domains, c.domains);
+      assert.deepEqual(restored.direct, c.direct);
+    }
+    const destinations = [
+      'myinternal-app.invalid',
+      'DEPT.invalid',
+      'a.one.invalid',
+      'one.invalid',
+      '192.0.2.5',
+    ].map((host) => `tcp://${host}:443`);
+    assert.deepEqual((await diagnose({ ...c, destinations })).nativeRoutes, [
+      'direct',
+      'direct',
+      'pool',
+      'direct',
+      'pool',
+    ]);
+    assert.throws(() =>
+      render({ ...c, domains: ['keyword:'] }, 'sing-box', privateData)
+    );
+  });
+  it('keeps subdomain-only exceptions distinct across VPN engines', () => {
+    const c = normalize({ via: [link], domains: ['.child.invalid'] });
+    const xray = render(c, 'xray', privateData);
+    const restored = normalize(readConfig(xray));
+    assert.deepEqual(restored.domains, c.domains);
+    const sing = render(restored, 'sing-box', privateData);
+    assert.deepEqual(readConfig(sing).domains, c.domains);
+    const profile = JSON.parse(xray);
+    profile.routing.rules[0].domain = ['regexp:^.+.child.invalid$'];
+    assert.throws(() => readConfig(JSON.stringify(profile)), /expression/);
+    assert.throws(() =>
+      render({ ...c, domains: ['.child.*'] }, 'xray', privateData)
+    );
+  });
+});
+
 describe('VPN policy migration', () => {
   it('refuses to widen a combined Xray IP and domain exception', () => {
     const data = JSON.parse(

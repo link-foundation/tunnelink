@@ -462,17 +462,42 @@ function importTool(data, sources) {
   if (tun) {
     result.ipv6 = [tun.address ?? []].flat().some((v) => v.includes(':'));
   }
-  const rules = data.route?.rules ?? data.routing?.rules ?? [];
+  const rules = directRules(data);
   importRules(result, rules);
   importSets(data.route?.rule_set ?? [], rules, result, sources);
   return result;
+}
+function directRules(data) {
+  const byTag = new Map(
+    [...(data.outbounds ?? []), ...(data.endpoints ?? [])]
+      .filter((out) => out.tag)
+      .map((out) => [out.tag, out])
+  );
+  return (data.route?.rules ?? data.routing?.rules ?? []).filter((rule) => {
+    const tag = rule.outbound ?? rule.outboundTag;
+    const out = byTag.get(tag);
+    if (!out) {
+      // Legacy profiles can reference an implicit direct outbound.
+      return tag === 'direct';
+    }
+    const direct = out.type === 'direct' || out.protocol === 'freedom';
+    requireValue(tag !== 'direct' || direct, 'Conflicting direct tag');
+    if (direct) {
+      requireValue(
+        onlyKeys(out, ['type', 'tag', 'protocol', 'settings']) &&
+          !Object.keys(out.settings ?? {}).length,
+        'Unsupported direct outbound settings'
+      );
+    }
+    return direct;
+  });
 }
 function importSets(sets, rules, result, sources) {
   const unused = new Set(sources.keys());
   const tags = new Set(sets.map((entry) => entry.tag));
   requireValue(tags.size === sets.length, 'Duplicate rule set tag');
   for (const rule of rules) {
-    if (rule.outbound === 'direct' && rule.rule_set) {
+    if (rule.rule_set) {
       requireValue(
         [rule.rule_set].flat().every((tag) => tags.has(tag)),
         'Missing direct rule set'
@@ -480,13 +505,7 @@ function importSets(sets, rules, result, sources) {
     }
   }
   for (const entry of sets) {
-    if (
-      rules.some(
-        (rule) =>
-          rule.outbound === 'direct' &&
-          [rule.rule_set].flat().includes(entry.tag)
-      )
-    ) {
+    if (rules.some((rule) => [rule.rule_set].flat().includes(entry.tag))) {
       const inline = entry.type === 'inline';
       const source = inline ? entry : sources.get(entry.tag);
       requireValue(
@@ -496,19 +515,45 @@ function importSets(sets, rules, result, sources) {
       if (!inline) {
         unused.delete(entry.tag);
       }
-      importRules(
-        result,
-        source.rules.map((r) => ({ ...r, outbound: 'direct' }))
-      );
+      importRules(result, source.rules);
     }
   }
   requireValue(!unused.size, 'Unused rule set input');
 }
+// Xray's domain: matches the apex as well. Encode only the restricted
+// suffix form we can reconstruct without evaluating imported expressions.
+export function xraySuffix(value) {
+  if (!value.startsWith('.')) {
+    return `domain:${value}`;
+  }
+  const name = webName(value.slice(1));
+  return `regexp:^.+\\.${name.replaceAll('.', '\\.')}$`;
+}
+function importRuleValue(key, value, xray) {
+  if ((key === 'ip' || key === 'ip_cidr') && isIP(value)) {
+    return `${value}/${isIP(value) === 4 ? 32 : 128}`;
+  }
+  if (key === 'geoip' || key === 'geosite') {
+    return `${key}:${value}`;
+  }
+  if (key === 'domain_keyword') {
+    return `keyword:${value}`;
+  }
+  if (key === 'domain' && value.startsWith('regexp:')) {
+    const suffix = value.slice('regexp:^.+'.length, -1).replaceAll('\\.', '.');
+    requireValue(
+      suffix.startsWith('.') && xraySuffix(suffix) === value,
+      'Unsupported domain expression'
+    );
+    return suffix;
+  }
+  if (key === 'domain' && !value.includes(':')) {
+    return xray ? `keyword:${value}` : `full:${value}`;
+  }
+  return value.replace(/^domain:/, '');
+}
 function importRules(result, rules) {
   for (const rule of rules) {
-    if ((rule.outbound ?? rule.outboundTag) !== 'direct') {
-      continue;
-    }
     // Xray combines these conditions with AND. Separate Tunnelink lists
     // would send traffic directly when only one condition matches.
     requireValue(
@@ -524,6 +569,7 @@ function importRules(result, rules) {
       'ip_cidr',
       'ip',
       'domain_suffix',
+      'domain_keyword',
       'domain',
       'geoip',
       'geosite',
@@ -537,17 +583,13 @@ function importRules(result, rules) {
       ['ip_cidr', 'direct'],
       ['ip', 'direct'],
       ['domain_suffix', 'domains'],
+      ['domain_keyword', 'domains'],
       ['domain', 'domains'],
       ['geoip', 'direct'],
       ['geosite', 'domains'],
     ]) {
       for (const v of [rule[key] ?? []].flat()) {
-        const item = ['geoip', 'geosite'].includes(key)
-          ? `${key}:${v}`
-          : key === 'domain' && !v.includes(':')
-            ? `full:${v}`
-            : v.replace(/^domain:/, '');
-        result[target].push(item);
+        result[target].push(importRuleValue(key, v, rule.outboundTag));
       }
     }
   }

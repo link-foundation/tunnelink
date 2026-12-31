@@ -353,6 +353,18 @@
     "evidence": "tests/tunnelink.test.js",
     "assertion": "uses direct exceptions after destination authorization"
   },
+  "behavior.directMigration": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "identifies direct outbounds by type"
+  },
+  "behavior.domainRouting": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/vpn-check.mjs",
+    "assertion": "Verified Xray subdomain-only direct routing"
+  },
   "behavior.routeVerification": {
     "owner": "javascript",
     "status": "complete",

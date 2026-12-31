@@ -17,6 +17,7 @@ import {
 } from '../src/tunnelink.js';
 
 import { prepareNetwork, verifyRoutes } from './routing-check.mjs';
+import { probe as httpProbe } from '../src/gateway.js';
 
 const tun = process.argv.includes('--tun');
 if (tun) {
@@ -70,6 +71,81 @@ const securePort = await listen(encrypted);
 await new Promise((resolve) => inbound.close(resolve));
 await new Promise((resolve) => encrypted.close(resolve));
 const uuid = '11111111-2222-3333-4444-555555555555';
+// Keep Xray's generated domain rule, but send each outcome to a different
+// loopback counter. No test name needs to resolve or leave the fixture.
+async function verifyDomainRoutes(c) {
+  let pooled = 0;
+  const other = createServer((req, res) => {
+    pooled++;
+    res.writeHead(204);
+    res.end();
+  });
+  const reserved = createServer();
+  const proxy = `socks5://127.0.0.1:${await listen(reserved)}`;
+  const config = {
+    ...c,
+    listen: proxy,
+    direct: [],
+    domains: ['.child.invalid', 'keyword:dept'],
+  };
+  const data = JSON.parse(render(config, 'xray', { privateData: true }));
+  const destination = (tag, target) => ({
+    protocol: 'freedom',
+    tag,
+    settings: { redirect: `127.0.0.1:${target}` },
+  });
+  const input = {
+    inbounds: data.inbounds,
+    outbounds: [
+      destination('pool', await listen(other)),
+      destination('direct', origin.address().port),
+    ],
+    routing: {
+      domainStrategy: 'AsIs',
+      rules: data.routing.rules.filter((rule) => rule.outboundTag === 'direct'),
+    },
+  };
+  if (process.env.TUNNELINK_DEBUG === '1') {
+    console.error('Fixture direct routes', input.routing.rules);
+  }
+  await new Promise((resolve) => reserved.close(resolve));
+  const child = spawn('xray', ['run', '-config', 'stdin:'], {
+    stdio: ['pipe', 'ignore', 'ignore'],
+  });
+  const done = once(child, 'close');
+  child.stdin.on('error', () => {});
+  child.stdin.end(JSON.stringify(input));
+  try {
+    const before = requests;
+    const check = (host) =>
+      httpProbe([proxy], { ...c, probe: `http://${host}/` });
+    for (let i = 0; ; i++) {
+      await delay(50);
+      assert.equal(child.exitCode, null);
+      try {
+        await check('app.child.invalid');
+        break;
+      } catch (error) {
+        if (error.code !== 'ECONNREFUSED' || i >= 29) {
+          throw error;
+        }
+      }
+    }
+    assert.equal(requests, before + 1);
+    await check('child.invalid');
+    await check('app.childXinvalid');
+    assert.equal(pooled, 2);
+    assert.equal(requests, before + 1);
+    await check('mydeptapp.invalid');
+    assert.equal(requests, before + 2);
+    assert.equal(pooled, 2);
+    console.log('Verified Xray subdomain-only direct routing');
+  } finally {
+    child.kill();
+    await done;
+    other.close();
+  }
+}
 async function verifyMigration(engine) {
   const source = engine === 'sing-box' ? 'xray' : 'sing-box';
   const link = `vless://${uuid}@127.0.0.1:${securePort}?security=reality&sni=${name}&fp=chrome&pbk=${keys.x}&sid=0123&flow=${flow}`;
@@ -206,7 +282,7 @@ try {
         `vless://${uuid}@127.0.0.1:${port}?security=none`,
       ],
       direct: ['geoip:private', 'geoip:ru'],
-      domains: ['geosite:category-ru'],
+      domains: ['geosite:category-ru', 'keyword:dept'],
     });
     execFileSync(
       engine,
@@ -246,6 +322,8 @@ try {
     if (engine === 'sing-box') {
       await verifyMixed(good[0], 'socks5', engine, engine);
       await verifyRoutes(c, tun);
+    } else {
+      await verifyDomainRoutes(c);
     }
     console.log(
       `${engine} accepted the configuration and forwarded an HTTP probe`

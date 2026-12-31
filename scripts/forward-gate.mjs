@@ -25,6 +25,8 @@ const commands = [
 const behaviors = [
   'routeVerification',
   'nativeRouting',
+  'directMigration',
+  'domainRouting',
   'httpHealth',
   'replicas',
   'mixedMigration',

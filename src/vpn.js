@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { isIP } from 'node:net';
 import ip from 'ipaddr.js';
-import { address, endpoint, requireValue } from './config.js';
+import { address, endpoint, requireValue, xraySuffix } from './config.js';
 import { wireGuard } from './wireguard.js';
 import { uuid } from './transport.js';
 
@@ -40,6 +40,10 @@ export function localRules(c) {
       rules.push(...bundle('category-ru').rules);
     } else if (domain.startsWith('full:')) {
       rules.push({ domain: [domain.slice(5)] });
+    } else if (domain.startsWith('keyword:')) {
+      const keyword = domain.slice(8);
+      requireValue(/^[a-z0-9._-]+$/i.test(keyword), 'Invalid domain keyword');
+      rules.push({ domain_keyword: [keyword] });
     } else {
       requireValue(!domain.includes(':'), 'Unsupported domain group');
       rules.push({ domain_suffix: [domain] });
@@ -57,6 +61,9 @@ export function nativeRoute(c) {
     .map((value) => ip.parseCIDR(value));
   const canonical = (name) => name.toLowerCase().replace(/\.$/, '');
   const exact = new Set(rules.flatMap((r) => r.domain ?? []).map(canonical));
+  const keywords = rules
+    .flatMap((r) => r.domain_keyword ?? [])
+    .map((s) => s.toLowerCase());
   const suffixes = rules.flatMap((r) => r.domain_suffix ?? []).map(canonical);
   function bypass(host) {
     if (isIP(host)) {
@@ -69,6 +76,7 @@ export function nativeRoute(c) {
     const name = canonical(host);
     return (
       exact.has(name) ||
+      keywords.some((keyword) => name.includes(keyword)) ||
       suffixes.some((suffix) =>
         suffix.startsWith('.')
           ? name.endsWith(suffix)
@@ -361,9 +369,8 @@ export function xray(c) {
       ? undefined
       : [
           ...(rule.domain ?? []).map((d) => `full:${d}`),
-          ...(rule.domain_suffix ?? []).map(
-            (d) => `domain:${d.replace(/^\./, '')}`
-          ),
+          ...(rule.domain_keyword ?? []).map((d) => `keyword:${d}`),
+          ...(rule.domain_suffix ?? []).map(xraySuffix),
         ],
   }));
   const server = resolver(c);
