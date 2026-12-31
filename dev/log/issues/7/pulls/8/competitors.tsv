@@ -11,7 +11,7 @@ source_line	category	project	overlap	missing_or_unverified
 50	open source	rathole	tcp udp reload	rathole transport interoperability
 51	open source	sshuttle	vpn ssh	transparent SSH subnet routing
 52	open source	bore	tcp	bore interoperability
-53	open source	gost	tcp udp vpn	TAP and administration API
+53	open source	gost	tcp udp vpn balance	TAP and administration API
 54	open source	tunnelto	web	provider integration
 55	open source	wstunnel	web	generic TCP over WebSocket
 56	open source	zrok	web tcp	shared resource management
@@ -57,7 +57,7 @@ source_line	category	project	overlap	missing_or_unverified
 96	open source	srv.us	ssh web	key-derived hostnames
 97	open source	jkuri/bore	ssh web	bore interoperability
 98	open source	vgrok	web	sandbox provisioning
-99	open source	h2tunnel	tcp	HTTP/2 and half-close behavior
+99	open source	h2tunnel	tcp fin	HTTP/2 multiplexing
 100	open source	gt	tcp	direct peer connectivity
 101	open source	docker-wireguard-tunnel	docker wg	automated cross-host container network
 102	open source	OpenTunnel	tcp	subdomains and hosted relay

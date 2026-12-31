@@ -1,6 +1,6 @@
 # Follow-up audit for issue 7 and PR 8
 
-Collected from the issue, both operational and implementation comments and the December 20 PR follow-up. GitHub lists no sub-issues, inline comments or reviews at the start of this audit. See the accompanying snapshots.
+Collected from the issue, both operational and implementation comments and the [December 20](https://github.com/link-foundation/tunnelink/pull/8#issuecomment-7879455936) and [December 31](https://github.com/link-foundation/tunnelink/pull/8#issuecomment-8248570816) PR follow-ups. The December 31 snapshot covers ten PR conversation comments, two inline CodeQL findings and both reviews. GitHub lists no sub-issues. The snapshots retain comment text with normalized whitespace. Previous session summaries describe earlier revisions.
 
 ## Acceptance checklist before review
 
@@ -36,8 +36,10 @@ Each row in competitors.tsv includes the nearest Tunnelink tests and a gap or un
 | sites | experiments/sites-check.mjs verifies shared port routing and live web configuration changes. |
 | reload | experiments/reload-check.mjs verifies TCP and UDP target and source rule changes on the same listening port. |
 | clients | experiments/client-check.mjs verifies mutual TLS certificate permissions per site and revocation. |
-| replay | The same fixture checks local inspection and replay under Node and can also run under Bun. |
+| replay | experiments/sites-check.mjs checks local inspection and replay under Node and can also run under Bun. |
 | caddy | The --caddy option validates automatic HTTPS configuration and exercises local issuance and source policy. Public ACME issuance and renewal are unverified. |
+| balance | experiments/sites-check.mjs exercises two replicas, cold start, rotation, failure and recovery. |
+| fin | experiments/forward-check.mjs checks a response after the client finishes writing through direct TCP in both implementations. |
 | tcp, udp | experiments/forward-check.mjs covers native and Rust transport. experiments/secure-transport.mjs covers SSH reverse channels and datagram boundaries. |
 | ssh | experiments/secure-transport.mjs checks host key pinning, public key authentication, reverse binding and recovery. |
 | ngrok | tests/tunnelink.test.js checks policy and YAML output. A local ngrok validator checked the example. |
@@ -54,7 +56,7 @@ The full product-by-product parity request remains unverified. Provider-specific
 - The original Docker test assumed the repository had no Dockerfile. The negative case now uses an empty-of-Dockerfiles fixture directory. A separate positive case requires the shipped image. PR CI builds the image and runs offline help and redaction under a read-only filesystem with capabilities dropped. Local Docker has no daemon socket.
 - The previous HTTP mode parsed only CONNECT. With a configured hostname the ordinary request handler now authenticates before dialing a fixed origin. The SSH relay accepts reverse-only configuration without a dummy health target. Use the three files in examples/publish and the commands in the root README.
 - An upgrade response split across reads caused a busy loop while unread bytes repeatedly triggered readable. A fragmented PassThrough test feeds one byte, yields, then sends the remainder plus application data. The reader now consumes fragments and leaves surplus bytes buffered. Set TUNNELINK_DEBUG=1 for anonymous HTTP statuses in the secure transport fixture.
-- Exporting and importing two nested VLESS hops flattened them into parallel routes. A custom DNS path, TLS fingerprint, WebSocket host and IPv6 TUN preference also disappeared. The new migration tests assert ordering and field preservation, multiple vnext users, missing and cyclic references and rejection of constrained bypass rules. Unsupported imports still include mixed-protocol detours, arbitrary engine policy and remote rule downloads.
+- Exporting and importing two nested VLESS hops flattened them into parallel routes. A custom DNS path, TLS fingerprint, WebSocket host and IPv6 TUN preference also disappeared. The new migration tests assert ordering and field preservation, multiple vnext users, missing and cyclic references and rejection of constrained bypass rules. The December 31 checks below extend detour support. Arbitrary engine policy and remote rule downloads remain unsupported.
 - Use the exact native, inventory and regeneration commands in forward.yml. JavaScript owns ingress, migration, reverse maintenance and SOCKS authentication. No Rust port is claimed for those features. This PR adds no Rust jobs outside the existing gated matrix.
 
 ## Second verification pass
@@ -105,3 +107,31 @@ With OpenSSL, sing-box 1.14.10 and Xray 26.11.9 on PATH, run `node experiments/v
 Five workflows passed. In [Checks and release](https://github.com/link-foundation/tunnelink/actions/runs/50584716901), macOS Deno and Bun failed before runtime setup. Lines 15758–15773 and 15948–15963 of the full workflow log show five credential prompts per job during the independent fetch of main. The pipeline reported the failed test job at line 20605. The initial authenticated checkout succeeded and removed its credentials as configured. Retrying the next fetch anonymously could not resolve the authentication challenge.
 
 All three merge checks now pass the read-only job token only during the PR merge step. The script supplies a repository-specific HTTP header to the fetch command via an environment variable. Nothing is written to Git's credential store. The retry limit, merge simulation and mandatory failure on an unavailable base are unchanged. The new fake Git regression failed with exit 90 before the change. It checks which commands receive credentials, including after a retry. The workflow test verifies permissions and step scope. Run `node --test tests/simulate-fresh-merge.test.js`.
+
+## December 31 recheck
+
+The eight checklist items above and the [case study matrix](README.md) cover both issue comments and the repeated review requests. The Dockerfile, image smoke test, reverse SSH examples and ngrok v3 export are present. The two earlier inline findings concern redaction tests and are addressed in the verification notes above. All six workflows on 236309f passed. That evidence applies only to the previous head.
+
+### Competitor search and limits
+
+Rechecking the upstream catalog returned the same commit and blob. Run the following from the repository root to check the product names in order and catch missing, duplicated or mislabeled rows. The optional file argument enables the independent upstream comparison. Without it the check validates counts, row shape and evidence labels offline.
+
+```sh
+gh api repos/anderspitman/awesome-tunneling/contents/README.md?ref=9011c2e03cb8954d6d49cf4e70a029a083199e53 -H 'Accept: application/vnd.github.raw+json' > /tmp/tunnelink-catalog.md
+node experiments/catalog-check.mjs /tmp/tunnelink-catalog.md
+```
+
+The [additional inventory](topics.tsv) records the first 40 results for each of two GitHub searches on December 31, plus Envoy and sing-box. To repeat discovery, use `gh search repos --topic reverse-proxy --sort stars --limit 40 --json fullName,description,url` and repeat with topic `vpn`. Ranking can change. Entries recur between lists. Each row compares a user task and names a difference or reason for exclusion. For example, OpenVPN and SoftEther share a VPN use case. The VPN checks exercise Tunnelink with sing-box and Xray. They establish no OpenVPN or SoftEther compatibility. Directories, endpoint lists and guides supply no executable acceptance test. No third-party proxies were contacted.
+
+[nginx](https://nginx.org/en/docs/http/load_balancing.html), [Traefik](https://doc.traefik.io/traefik/reference/routing-configuration/http/load-balancing/service/), [HAProxy](https://github.com/haproxy/haproxy) and [Envoy](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancing) made backend selection a useful separate comparison from transport selection. The [Caddy reference](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) describes its selection and active health settings. The common test uses two fixed replicas and independent health observations. Weighted scheduling, dynamic discovery, identity lifecycle, distributed control, provider protocols and managed public endpoints remain gaps. Of the 157 catalog rows, 27 still have no close tested overlap. Comparable behavior on the other rows is partial.
+
+### Reproductions and checks
+
+1. A sing-box SOCKS or HTTP detour was dropped or rejected during VLESS migration. URLTest order and probe parameters were lost. The migration tests in tests/tunnelink.test.js cover authenticated proxy hops, missing pool members, unsupported settings and health intervals. With sing-box 1.14.10 and Xray 26.11.9 on PATH, run `node experiments/vpn-check.mjs`. The fixture migrates an authenticated SOCKS5 to VLESS chain and observes the responder count with correct and incorrect credentials. Use only operator-approved health targets. SSH host keys for sing-box and pins for native SSH remain distinct.
+2. A second origin on a site row was previously rejected. Run `node experiments/sites-check.mjs --caddy` with Caddy 2.11.9, or omit the option for native checks. The tests exercise a slow first probe, healthy rotation, no replay of a failed POST, unavailable replicas and recovery. The Caddy test exercises both replicas using private certificates. The ngrok adapter refuses multi-origin sites. See examples/publish/replicas.lenv.
+3. A client sending FIN before reading its reply produced “Incomplete handshake” in the JavaScript forwarder. Run `node experiments/forward-check.mjs` and repeat with `--rust` and the compiled component on PATH. The origin waits for end of input before responding. A separate malformed HTTP status line previously passed the health check. The probe tests require a complete response header and a valid success or redirect status.
+4. Interface selection was observable but the installer could accept a wrong route. Run `node experiments/service-check.mjs --systemd` to exercise rollback for missing, failed and mismatched observations against an isolated root. The Linux namespace fixture in experiments/routing-check.mjs checks a mismatch before startup and checks both loopback and tunnel interfaces after startup. These observations cannot establish an application's public exit or the absence of DNS leaks. No public exit lookup is performed.
+
+### Remaining verification boundaries
+
+The integration plan uses local peers for byte and policy assertions, pinned validators for generated formats, isolated namespaces for kernel changes and hosted CI for the platform matrix. The strict gate tracks the direct TCP change as shared native behavior and the new control functions as JavaScript. For live public issuance, hosted identity and operator-managed endpoints, verification needs authorized accounts, a controlled domain and external peers. For real reboot persistence it needs a disposable bootable systemd machine with permission to change routes. The local container lacks TUN and NET_ADMIN. No production installation, public registration or reboot was attempted. These checks remain open. The independent implementation covers the documented native subset. Arbitrary protocol stacks and complete replacement of every vendor implementation remain unsupported.
