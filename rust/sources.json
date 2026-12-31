@@ -30,7 +30,7 @@
   "examples/protocol-failover.lenv": "08a26693cc63669f8dc6b84af4e0fe06e90baf17c13bc86db2a938a0b3984537",
   "experiments/secure-transport.mjs": "8fde12078e005b3d022a47f96ed0320f5835d2ff4cb3aa57f5c24a3fd42de0a1",
   "experiments/client-check.mjs": "feafd3524eab0aabef339fd2d48d4adac7aed3daa459399c2cff140f3ad2d11b",
-  "experiments/sites-check.mjs": "ecd9873bde622ec46810fee19859dd62c8e9d7664bd03e39cabfafc6ebe94b2f",
+  "experiments/sites-check.mjs": "81d054472dee9005c1f19085abbaf8d00a05631caaffdc668271f4cc7190d5c3",
   "experiments/service-check.mjs": "a8dfdd5ba7151c8c6052dea0e4a3ced2d4b769667b49368414cd03d7c953b263",
   "experiments/linux-check.sh": "3f8e3ab9ee8aa5d2a6a6bf03406d5547434bb0ba2527dbeb1ebc7364d09a2b12",
   "experiments/vpn-check.mjs": "ad5f982d704c238f394cfede2122398f98ca54fca250fc89dc9d62296d3ab8cf",

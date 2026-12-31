@@ -158,7 +158,11 @@ async function autoTLS() {
   }
   const proc = spawn('caddy', ['run', '--config', path], {
     env,
-    stdio: 'ignore',
+    stdio: [
+      'ignore',
+      'ignore',
+      process.env.TUNNELINK_DEBUG === '1' ? 'inherit' : 'ignore',
+    ],
   });
   await live(proc, async () => {
     const ca = readFileSync(join(dir, 'caddy/pki/authorities/local/root.crt'));
