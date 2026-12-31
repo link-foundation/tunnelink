@@ -19,7 +19,7 @@ import {
   dial,
   incoming,
   login,
-  take,
+  httpHeader,
   trustedClient,
 } from './transport.js';
 
@@ -31,6 +31,10 @@ export async function probe(chain, c) {
   if (dest.type === 'udp') {
     return probeUDP(chain, dest, c);
   }
+  requireValue(
+    !dest.user && ['tcp', 'tls', 'http', 'https'].includes(dest.type),
+    'Unsupported probe'
+  );
   const stream = await dial(chain, dest, c);
   const timer = setTimeout(() => stream.destroy(), c.timeout);
   try {
@@ -39,7 +43,7 @@ export async function probe(chain, c) {
         `HEAD ${dest.path || '/'} HTTP/1.1\r\nHost: ${address(dest.host)}:${dest.port}\r\nConnection: close\r\n\r\n`
       );
       requireValue(
-        /^HTTP\/1\.[01] [23]/.test((await take(stream, 12)).toString())
+        /^HTTP\/1\.[01] [23]\d\d(?: |\r\n)/.test(await httpHeader(stream))
       );
     }
   } finally {
@@ -529,7 +533,7 @@ function createListener(c, listener, pool, accept, sockets) {
       accept
     );
   }
-  return net.createServer(accept);
+  return net.createServer({ allowHalfOpen: listener.type === 'tcp' }, accept);
 }
 function reverseEndpoints(c) {
   requireValue(

@@ -868,3 +868,23 @@ describe('web origin pools', () => {
     assert.throws(() => normalize({ ...c, site: [[host]] }));
   });
 });
+
+describe('probe results', () => {
+  it('rejects malformed HTTP status codes and unsupported probe schemes', async () => {
+    const server = net.createServer((socket) => {
+      socket.on('error', () => socket.destroy());
+      socket.once('data', () => socket.end('HTTP/1.1 2xx Invalid\r\n\r\n'));
+    });
+    server.listen(0, local);
+    await once(server, 'listening');
+    try {
+      for (const type of ['http', 'unknown']) {
+        const probe = `${type}://${local}:${server.address().port}`;
+        const [result] = await testPaths(normalize({ probe }));
+        assert.equal(result.ok, false, type);
+      }
+    } finally {
+      server.close();
+    }
+  });
+});

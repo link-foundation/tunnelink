@@ -63,7 +63,7 @@ export async function take(stream, n) {
     });
   }
 }
-async function header(stream) {
+export async function httpHeader(stream) {
   const buf = Buffer.alloc(16384);
   for (let i = 0; i < buf.length; i++) {
     buf[i] = (await take(stream, 1))[0];
@@ -127,7 +127,7 @@ async function connectHttp(stream, hop, to) {
     `CONNECT ${authority} HTTP/1.1\r\nHost: ${authority}\r\n${auth}\r\n`
   );
   requireValue(
-    /^HTTP\/1\.[01] 2\d\d /.test(await header(stream)),
+    /^HTTP\/1\.[01] 2\d\d /.test(await httpHeader(stream)),
     'CONNECT refused'
   );
 }
@@ -197,7 +197,7 @@ export async function incoming(stream, listener) {
       reply: bytes(0, 0),
     };
   }
-  const request = await header(stream);
+  const request = await httpHeader(stream);
   const match = /^CONNECT ([^\s/@?#]+:\d+) HTTP\/1\.[01]\r\n/.exec(request);
   requireValue(match);
   if (user) {
@@ -283,7 +283,11 @@ export async function dial(chain, to, c, signal) {
   signal?.throwIfAborted();
   const steps = [...chain.map(endpoint), to];
   const first = steps[0];
-  const socket = net.connect(first.port, first.host);
+  const socket = net.connect({
+    host: first.host,
+    port: first.port,
+    allowHalfOpen: first.type === 'tcp',
+  });
   const timer = setTimeout(
     () => socket.destroy(new Error('Connection timed out')),
     c.timeout

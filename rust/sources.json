@@ -2,7 +2,7 @@
   "bin/tunnelink.js": "bbbadd071c58fb036b06e9e9e6255ccce931b1e18b1f699fbcc23634604ab205",
   "src/config.js": "4bc5f8e63b426b5a58028f959910676a4872206d7e6063f90e6cc310f0d319d7",
   "src/tunnelink.js": "30db2f12d2d1a4b48ca4df90f4b1fcd072be2a94025f84d3203169c0475bced2",
-  "src/gateway.js": "bdf63546c31dcd194a3a435d9d4e835670ac507f2a50bb45a832d3cc029a162c",
+  "src/gateway.js": "4567c24e82b96d4c7d8054f0a66e6a21279ebce201f4436c4b35dcfde0c708fd",
   "src/ingress.js": "7283de78ec79d2d7752db9e85cf089da1f427aa682cd3d8e028f6f481122f2af",
   "src/inspector.js": "a1ecdd5153c2235a3bab58a592dabcc64f486ff0330d3201a19ee4c9d05dd744",
   "src/sites.js": "629be98f641bb3f21693c45bad919c1e5600000d97ec07104c835b3ca9ee6bb6",
@@ -11,7 +11,7 @@
   "src/rule-files.js": "258667dcbda3b423657951245810aa4baec1ce812e48bb9f7ec3adbc0bfdc130",
   "src/wireguard.js": "ebd78c12548bf266197d82ab512152cfed5f35b6b3ec3fb127a64d4f244c255a",
   "src/index.d.ts": "876de788c1c9194d755c173310d4f2504b156f2bb22e2e0a68d98526645b690a",
-  "src/transport.js": "b549fda3b128aa40f742e6bffaf277099774845956b73e3af41aca6ecad3efd3",
+  "src/transport.js": "aadd27b91eea1ae37b6583148b629a19a7b0918f255394c95f562e14daeb940c",
   "src/forward.js": "7d7186dda1fa050f6537856a526fbbb555b23b21e71c049a41d80cfc895aabb5",
   "src/cli.js": "518fffe03a1a4d0707ee3d108a07fa8c73e9d2442fe8d13d3720ae9e318814aa",
   "src/system.js": "4d21334cf9537ca2a0f07cd065a784008204deeb0f622d7fe39bd8e083d03260",
@@ -23,8 +23,8 @@
   "rust/Cargo.toml": "5de1e2157c9c4c53120878bbe5e798622bc9ea4859a944ac92ef5d8723e0459d",
   "package-lock.json": "384091c6640f8f782c66e45828bf959b0c01580a84baa95df6a500c58f093f76",
   "tests/fixtures/policy.tsv": "359edd49b93e39b088913a9b0b9cdd82a601a5e690025bedff99a294acb6ac9e",
-  "tests/tunnelink.test.js": "e1ba77207d161de7ac8cdc292f5c50ac278f83e5d0d02d6f56309d11cafc50af",
-  "experiments/forward-check.mjs": "55d8ff41417a6b2e6183db35322f0111b07421f9beb2c8e229dde51eda7f4dc2",
+  "tests/tunnelink.test.js": "afb39e7126757dc61cd361f4323dff31fee6070ad236cd5f9b501841ec87e560",
+  "experiments/forward-check.mjs": "7ec2bcd40a8c1fd5b6042ed71b0a9d93a9d6628af45954ff96a659cf62acc1bb",
   "experiments/reload-check.mjs": "54609ce14a598a861b6345876eb6a782f386411b902733ad96ed00b0bc264fbc",
   "experiments/cli-check.mjs": "ee2333caa0ec9d5bfafbdd91135b8088e587e6f364a469df5b2fac439a46b46b",
   "experiments/secure-transport.mjs": "bc1619cfa77c6b42bc4b18712f8239393742e25e7d732dade70c502fe58ab5e9",
@@ -35,7 +35,7 @@
   "experiments/vpn-check.mjs": "ad5f982d704c238f394cfede2122398f98ca54fca250fc89dc9d62296d3ab8cf",
   "experiments/wireguard-check.mjs": "73bce69d28da7a1bed6ebcf6d14c4dd07bad1b1ba8fdd7ac98a3efbbd2271a1d",
   "experiments/routing-check.mjs": "e0a491292251733cedaf46593c131416db450fa092cb51771abf8b5272381e9d",
-  "scripts/forward-gate.mjs": "1258b3aa8e3cc06d10d3f8de88e9e402f08997285379b735620faa23be4adc14",
+  "scripts/forward-gate.mjs": "b8ce42566763d3984b902435f3f278b6db59925c5eaddf55e7b40a55d8c7c663",
   "rust/src/generated.rs": "a5df9f73e8fc8fa52dbc6f0a92a82a459e05f04ba8f949b66f1d7ec414be4137",
-  "rust/features.json": "c4c4ba0ca4c5a2e35b4ca06739398e4e042693ed3673bbb94c28d2f072f7ff24"
+  "rust/features.json": "e2368a2aa20c949360e51a80479a5957d13c49bd073fafc8fe218bc47cbd4f7c"
 }

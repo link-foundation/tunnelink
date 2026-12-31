@@ -316,5 +316,17 @@
     "status": "complete",
     "evidence": "experiments/sites-check.mjs",
     "assertion": "Verified web rotation, stalled warm-up"
+  },
+  "native.halfClose": {
+    "owner": "rust-adapter",
+    "status": "complete",
+    "evidence": "experiments/forward-check.mjs",
+    "assertion": "Verified TCP reply after client half-close"
+  },
+  "behavior.httpHealth": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "tests/tunnelink.test.js",
+    "assertion": "rejects malformed HTTP status codes"
   }
 }

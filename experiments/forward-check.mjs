@@ -40,6 +40,47 @@ async function tcp(port, denied) {
     client.destroy();
   }
 }
+// A request framed by EOF needs the read side to outlive the write side.
+async function halfClose() {
+  const origin = net.createServer({ allowHalfOpen: true }, (socket) => {
+    socket.on('error', () => socket.destroy());
+    let request = '';
+    socket.on('data', (data) => {
+      request += data;
+    });
+    socket.on('end', () => socket.end(request === 'request' ? 'reply' : ''));
+  });
+  origin.listen(0, host);
+  await once(origin, 'listening');
+  const temp = await listen('tcp');
+  const port = temp.address().port;
+  await new Promise((resolve) => temp.close(resolve));
+  let client;
+  let handle;
+  try {
+    handle = await serve(
+      normalize({
+        ...engine,
+        listen: endpoint('tcp', port),
+        target: endpoint('tcp', origin.address().port),
+      })
+    );
+    if (handle.closed) {
+      await delay(150);
+    }
+    client = net.connect(port, host);
+    client.setTimeout(2500, () => client.destroy());
+    await once(client, 'connect');
+    client.end('request');
+    assert.equal((await take(client, 5)).toString(), 'reply');
+    console.log('Verified TCP reply after client half-close');
+  } finally {
+    client?.destroy();
+    handle?.close();
+    await handle?.closed;
+    origin.close();
+  }
+}
 async function udp(port, denied) {
   const client = dgram.createSocket('udp4');
   try {
@@ -95,6 +136,7 @@ for (const kind of ['tcp', 'udp']) {
     origin.close();
   }
 }
+await halfClose();
 console.log('TCP and UDP allow, deny, refusal and reply checks passed');
 if (!engine.engine) {
   await checkReload();

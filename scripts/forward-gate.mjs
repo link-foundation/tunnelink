@@ -23,6 +23,7 @@ const commands = [
   'run',
 ];
 const behaviors = [
+  'httpHealth',
   'replicas',
   'mixedMigration',
   'gatewayReload',
@@ -46,7 +47,7 @@ const behaviors = [
   'engineStartup',
   'bindingAuth',
 ];
-const native = ['tcp', 'udp', 'cidr', 'refusal', 'shutdown'];
+const native = ['tcp', 'udp', 'cidr', 'refusal', 'shutdown', 'halfClose'];
 const files = [
   'bin/tunnelink.js',
   'src/config.js',
