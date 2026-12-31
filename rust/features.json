@@ -293,6 +293,12 @@
     "evidence": "experiments/client-check.mjs",
     "assertion": "Verified client certificate isolation"
   },
+  "behavior.protocolFailover": {
+    "owner": "javascript",
+    "status": "complete",
+    "evidence": "experiments/secure-transport.mjs",
+    "assertion": "Verified automatic SSH to HTTPS failover, outage and recovery"
+  },
   "behavior.relayPaths": {
     "owner": "javascript",
     "status": "complete",

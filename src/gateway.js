@@ -331,7 +331,15 @@ function reverseListener(client, c) {
             }
           );
         });
-    server.once('error', () => {
+    server.once('error', (error) => {
+      if (process.env.TUNNELINK_DEBUG === '1') {
+        const reason = ['EADDRINUSE', 'EADDRNOTAVAIL', 'EACCES'].includes(
+          error.code
+        )
+          ? error.code
+          : 'listen failed';
+        console.error('Tunnelink relay listener', reason);
+      }
       server = null;
       reject?.();
     });

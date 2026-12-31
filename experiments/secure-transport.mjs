@@ -10,7 +10,13 @@ import dgram from 'node:dgram';
 import http from 'node:http';
 import https from 'node:https';
 import ssh from 'ssh2';
-import { normalize, serve, reverse, testPaths } from '../src/tunnelink.js';
+import {
+  normalize,
+  serve,
+  reverse,
+  testPaths,
+  readConfig,
+} from '../src/tunnelink.js';
 import { dial, take } from '../src/transport.js';
 import { endpoint } from '../src/config.js';
 import { runContainer } from '../src/system.js';
@@ -26,11 +32,20 @@ async function listener() {
   await once(server, 'listening');
   return server;
 }
+// Closing a probe frees its port immediately. A later probe must not
+// assign the same port to a second listener before the first one binds.
+const assigned = new Set();
 async function port() {
-  const server = await listener();
-  const p = server.address().port;
-  server.close();
-  return p;
+  for (let attempt = 0; attempt < 32; attempt++) {
+    const server = await listener();
+    const p = server.address().port;
+    await new Promise((resolve) => server.close(resolve));
+    if (!assigned.has(p)) {
+      assigned.add(p);
+      return p;
+    }
+  }
+  throw new Error('Cannot allocate distinct loopback fixture ports');
 }
 const echo = await listener();
 const target = `tcp://${host}:${echo.address().port}`;
@@ -351,9 +366,10 @@ async function alternateRelays(c) {
     await assert.rejects(reverse({ ...agent, via: [[http]] }));
     await assert.rejects(reverse({ ...agent, via: [[`${relay}bad`]] }));
     const stalled = net.createServer((socket) => socket.resume());
-    stalled.listen(0, host);
+    stalled.listen(await port(), host);
     await once(stalled, 'listening');
     handles.push(stalled);
+    assert.notEqual(stalled.address().port, endpoint(remote).port);
     const abandoned = once(stalled, 'connection').then(
       ([socket]) =>
         new Promise((resolve) => socket.once('close', () => resolve(true)))
@@ -433,6 +449,70 @@ async function waitForReply(c, remote) {
   }
 }
 
+// Exercise automatic path maintenance without calling refresh or restarting
+// the public listener. Neither route may fall back to a direct connection.
+async function protocolFailover(c) {
+  const listen = `tcp://${host}:${await port()}`;
+  const backup = `https://${host}:${await port()}`;
+  const cert = dir('cert.pem');
+  const relay = { ...c, via: [], reverse: undefined };
+  const example = readConfig(
+    readFileSync('examples/protocol-failover.lenv', 'utf8')
+  );
+  assert.deepEqual(
+    example.via.map((chain) => chain.map((url) => endpoint(url).type)),
+    [['ssh'], ['https']]
+  );
+  const config = normalize({
+    ...example,
+    listen,
+    target,
+    via: [[c.listen], [backup]],
+    interval: 150,
+    identity: c.identity,
+    ca: cert,
+  });
+  let primary, secondary, gateway;
+  async function verify(sshReady, httpsReady) {
+    const ready = () => gateway.pool.links.map((link) => link.ok);
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const [a, b] = ready();
+      if (a === sshReady && b === httpsReady) {
+        break;
+      }
+      await delay(100);
+    }
+    assert.deepEqual(ready(), [sshReady, httpsReady]);
+    if (sshReady || httpsReady) {
+      await send(c, [], listen);
+    } else {
+      await assert.rejects(send(c, [], listen));
+    }
+  }
+  try {
+    primary = await serve(relay);
+    gateway = await serve(config);
+    await verify(true, false);
+    secondary = await serve(
+      normalize({ listen: backup, target, cert, key: dir('key.pem') })
+    );
+    await verify(true, true);
+    primary.close();
+    await verify(false, true);
+    secondary.close();
+    await verify(false, false);
+    primary = await serve(relay);
+    await verify(true, false);
+    console.log(
+      'Verified automatic SSH to HTTPS failover, outage and recovery'
+    );
+  } finally {
+    gateway?.close();
+    primary?.close();
+    secondary?.close();
+  }
+}
+
 async function secureShell() {
   const keys = ssh.utils.generateKeyPairSync('ed25519');
   const pin = createHash('sha256')
@@ -457,6 +537,7 @@ async function secureShell() {
   await publish({ ...c, reverse: `tcp://${host}:${await port()}` });
   await publishUDP(c);
   await alternateRelays(c);
+  await protocolFailover(c);
   let gateway = await serve({ ...c, via: [] });
   try {
     await send(c, [listen]);
